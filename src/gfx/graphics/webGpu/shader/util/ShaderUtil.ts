@@ -22,8 +22,12 @@ export type FragmentPart = {
 export class ShaderUtil {
     public static renderShaderModulePool: Map<string, GPUShaderModule>;
     public static renderShader: Map<string, RenderShaderPass>;
+    private static _initialized: boolean = false;
 
+    /** @internal Lazy-init: safe to call multiple times (only initializes once) */
     public static init() {
+        if (ShaderUtil._initialized) return;
+        ShaderUtil._initialized = true;
         this.renderShaderModulePool = new Map<string, GPUShaderModule>();
         this.renderShader = new Map<string, RenderShaderPass>();
     }

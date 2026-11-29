@@ -15,8 +15,12 @@ export class GlobalBindGroup {
     private static _lightEntriesMap: Map<Scene3D, LightEntries>;
     private static _reflectionEntriesMap: Map<Scene3D, ReflectionEntries>;
     public static modelMatrixBindGroup: MatrixBindGroup;
+    private static _initialized: boolean = false;
 
+    /** @internal Lazy-init: safe to call multiple times (only initializes once) */
     public static init() {
+        if (GlobalBindGroup._initialized) return;
+        GlobalBindGroup._initialized = true;
         this.modelMatrixBindGroup = new MatrixBindGroup();
         this._cameraBindGroups = new Map<Camera3D, GlobalUniformGroup>();
         this._lightEntriesMap = new Map<Scene3D, LightEntries>();
