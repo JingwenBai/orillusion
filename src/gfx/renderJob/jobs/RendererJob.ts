@@ -90,6 +90,13 @@ export class RendererJob {
     protected _view: View3D;
 
     /**
+     * The Engine3D instance that owns this renderer job, accessed via view.engine.
+     */
+    public get engine(): Engine3D {
+        return (this._view as any)?.engine ?? Engine3D._defaultInstance ?? null;
+    }
+
+    /**
      * Create a renderer task class
      * @param scene Scene3D {@link Scene3D}
      */
@@ -104,7 +111,8 @@ export class RendererJob {
 
         this.reflectionRenderer = this.addRenderer(ReflectionRenderer, view);
 
-        if (Engine3D.setting.render.zPrePass) {
+        const setting = (view as any)?.engine?.setting ?? Engine3D.setting;
+        if (setting.render.zPrePass) {
             this.depthPassRenderer = this.addRenderer(PreDepthPassRenderer);
         }
 
@@ -173,7 +181,10 @@ export class RendererJob {
      */
     public addPost(post: PostBase): PostBase | PostBase[] {
         if (!this.postRenderer) {
-            let gbufferFrame = GBufferFrame.getGBufferFrame('ColorPassGBuffer');
+            const engine = this.engine;
+            const gbufferFrame = engine
+                ? engine.getGBufferFrame(GBufferFrame.colorPass_GBuffer)
+                : GBufferFrame.getGBufferFrame(GBufferFrame.colorPass_GBuffer);
             this.postRenderer = this.addRenderer(PostRenderer);
             this.postRenderer.setRenderStates(gbufferFrame);
         }
@@ -226,7 +237,7 @@ export class RendererJob {
             this.depthPassRenderer.render(view, this.occlusionSystem);
         }
 
-        if (Engine3D.setting.gi.enable && this.ddgiProbeRenderer) {
+        if ((this.engine?.setting ?? Engine3D.setting).gi.enable && this.ddgiProbeRenderer) {
             this.ddgiProbeRenderer.compute(view, this.occlusionSystem);
             this.ddgiProbeRenderer.render(view, this.occlusionSystem);
         }
@@ -247,7 +258,10 @@ export class RendererJob {
         guiRenderer.render(view, this.occlusionSystem, this.clusterLightingRender.clusterLightingBuffer, false);
 
         //output
-        let lastTexture = GBufferFrame.getGUIBufferFrame().getColorTexture();
+        const guiBufferFrame = this.engine
+            ? this.engine.getGUIBufferFrame()
+            : GBufferFrame.getGUIBufferFrame();
+        const lastTexture = guiBufferFrame.getColorTexture();
         this.postRenderer.presentContent(view, lastTexture);
     }
 
