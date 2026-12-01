@@ -4,21 +4,22 @@ import { GPUContext } from '../GPUContext';
 import { RTFrame } from './RTFrame';
 import { RTResourceConfig } from '../config/RTResourceConfig';
 import { RenderTexture } from '../../../textures/RenderTexture';
+import { EngineContext } from '../../../core/EngineContext';
+
 /**
  * @internal
  * @group Post
  */
-export class RTResourceMap {
+export class RTResourceMapImpl {
+    public rtTextureMap: Map<string, RenderTexture> = new Map();
+    public rtViewQuad: Map<string, ViewQuad> = new Map();
 
-    public static rtTextureMap: Map<string, RenderTexture>;
-    public static rtViewQuad: Map<string, ViewQuad>;
-
-    public static init() {
+    init() {
         this.rtTextureMap = new Map<string, RenderTexture>();
         this.rtViewQuad = new Map<string, ViewQuad>();
     }
 
-    public static createRTTexture(name: string, rtWidth: number, rtHeight: number, format: GPUTextureFormat, useMipmap: boolean = false, sampleCount: number = 0) {
+    createRTTexture(name: string, rtWidth: number, rtHeight: number, format: GPUTextureFormat, useMipmap: boolean = false, sampleCount: number = 0) {
         let rt: RenderTexture = this.rtTextureMap.get(name);
         if (!rt) {
             if (name == RTResourceConfig.colorBufferTex_NAME) {
@@ -27,38 +28,33 @@ export class RTResourceMap {
                 rt = new RenderTexture(rtWidth, rtHeight, format, useMipmap, undefined, 1, sampleCount, true);
             }
             rt.name = name;
-            RTResourceMap.rtTextureMap.set(name, rt);
+            this.rtTextureMap.set(name, rt);
         }
         return rt;
     }
 
-    public static createRTTextureArray(name: string, rtWidth: number, rtHeight: number, format: GPUTextureFormat, length: number = 1, useMipmap: boolean = false, sampleCount: number = 0) {
+    createRTTextureArray(name: string, rtWidth: number, rtHeight: number, format: GPUTextureFormat, length: number = 1, useMipmap: boolean = false, sampleCount: number = 0) {
         let rt: RenderTexture = this.rtTextureMap.get(name);
         if (!rt) {
             rt = new RenderTexture(rtWidth, rtHeight, format, useMipmap, undefined, length, sampleCount);
             rt.name = name;
-            RTResourceMap.rtTextureMap.set(name, rt);
+            this.rtTextureMap.set(name, rt);
         }
         return rt;
     }
 
-    public static createViewQuad(name: string, shaderVS: string, shaderFS: string, outRtTexture: RenderTexture, multisample: number = 0) {
-        let rtFrame = new RTFrame([
-            outRtTexture
-        ],
-            [
-                new RTDescriptor()
-            ]);
+    createViewQuad(name: string, shaderVS: string, shaderFS: string, outRtTexture: RenderTexture, multisample: number = 0) {
+        let rtFrame = new RTFrame([outRtTexture], [new RTDescriptor()]);
         let viewQuad = new ViewQuad(shaderVS, shaderFS, rtFrame, multisample);
-        RTResourceMap.rtViewQuad.set(name, viewQuad);
+        this.rtViewQuad.set(name, viewQuad);
         return viewQuad;
     }
 
-    public static getTexture(name: string) {
+    getTexture(name: string) {
         return this.rtTextureMap.get(name);
     }
 
-    public static CreateSplitTexture(id: string) {
+    CreateSplitTexture(id: string) {
         let colorTex = this.getTexture(RTResourceConfig.colorBufferTex_NAME);
         let tex = this.getTexture(id + "_split");
         if (!tex) {
@@ -67,27 +63,38 @@ export class RTResourceMap {
         return tex;
     }
 
-    public static WriteSplitColorTexture(id: string) {
+    WriteSplitColorTexture(id: string) {
         let colorTex = this.getTexture(RTResourceConfig.colorBufferTex_NAME);
         let tex = this.getTexture(id + "_split");
         const commandEncoder = GPUContext.beginCommandEncoder();
         commandEncoder.copyTextureToTexture(
-            {
-                texture: colorTex.getGPUTexture(),
-                mipLevel: 0,
-                origin: { x: 0, y: 0, z: 0 },
-            },
-            {
-                texture: tex.getGPUTexture(),
-                mipLevel: 0,
-                origin: { x: 0, y: 0, z: 0 },
-            },
-            {
-                width: tex.width,
-                height: tex.height,
-                depthOrArrayLayers: 1,
-            },
+            { texture: colorTex.getGPUTexture(), mipLevel: 0, origin: { x: 0, y: 0, z: 0 } },
+            { texture: tex.getGPUTexture(), mipLevel: 0, origin: { x: 0, y: 0, z: 0 } },
+            { width: tex.width, height: tex.height, depthOrArrayLayers: 1 },
         );
         GPUContext.endCommandEncoder(commandEncoder);
     }
 }
+
+function getActiveRTResourceMap(): RTResourceMapImpl {
+    const engine = EngineContext.active;
+    if (engine?.engineContext?.rtResourceMap) return engine.engineContext.rtResourceMap;
+    throw new Error('No active Engine3D instance. Call Engine3D.init() first.');
+}
+
+/**
+ * @internal
+ * @group Post
+ */
+export const RTResourceMap: RTResourceMapImpl = new Proxy({} as RTResourceMapImpl, {
+    get(_: RTResourceMapImpl, prop: string | symbol): any {
+        const impl = getActiveRTResourceMap();
+        const val = Reflect.get(impl, prop, impl);
+        if (typeof val === 'function') return (val as Function).bind(impl);
+        return val;
+    },
+    set(_: RTResourceMapImpl, prop: string | symbol, value: any): boolean {
+        const impl = getActiveRTResourceMap();
+        return Reflect.set(impl, prop, value, impl);
+    }
+});
