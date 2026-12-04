@@ -25,6 +25,8 @@ import { PostProcessingComponent } from './components/post/PostProcessingCompone
 import { GBufferFrame } from './gfx/renderJob/frame/GBufferFrame';
 import { EngineContext } from './gfx/renderJob/EngineContext';
 import { GPUContext, GPUContextData } from './gfx/renderJob/GPUContext';
+import { ComponentCollectContext } from './gfx/renderJob/collect/ComponentCollect';
+import { EngineRegistry } from './util/EngineRegistry';
 
 function deepMergeSettings(base: any, override: any): any {
     const result = { ...base };
@@ -346,9 +348,36 @@ export class Engine3D {
 
     /**
      * Unique identifier used to namespace per-engine GPU resources.
-     * @internal
      */
     public _id: string;
+
+    /** Alias for `_id`. */
+    public get id(): string { return this._id; }
+
+    /**
+     * Per-engine component lifecycle registry.
+     * Each Engine3D instance tracks its own views' components independently.
+     */
+    public componentCollect: ComponentCollectContext;
+
+    /**
+     * Per-engine shadow light state keyed by Scene3D.
+     * Isolated from other Engine3D instances.
+     */
+    public shadowLightsCollect: {
+        directionLightList: Map<any, any[]>;
+        pointLightList: Map<any, any[]>;
+        shadowLights: Map<any, Float32Array>;
+    };
+
+    /**
+     * Per-engine render-texture resource map.
+     * Entries are namespaced so they don't conflict with other instances.
+     */
+    public rtResourceMap: {
+        rtTextureMap: Map<string, any>;
+        rtViewQuad: Map<string, any>;
+    };
 
     private _frameRateValue: number = 0;
     private _frameRate: number = 360;
@@ -363,6 +392,18 @@ export class Engine3D {
         // Deep-merge the shared _defaultSetting (which captures any pre-init
         // Engine3D.setting.xxx = ... mutations) onto a fresh per-engine copy.
         this.setting = deepMergeSettings(createDefaultSetting(), Engine3D._defaultSetting);
+
+        // Per-instance sub-systems — independent across Engine3D instances
+        this.componentCollect = new ComponentCollectContext();
+        this.shadowLightsCollect = {
+            directionLightList: new Map(),
+            pointLightList: new Map(),
+            shadowLights: new Map(),
+        };
+        this.rtResourceMap = {
+            rtTextureMap: new Map(),
+            rtViewQuad: new Map(),
+        };
     }
 
     // =====================================================================
@@ -468,6 +509,8 @@ export class Engine3D {
 
     private startRenderJob(view: View3D) {
         view.engine = this;
+        // Also register in EngineRegistry for cases where view.engine isn't yet set
+        EngineRegistry.register(view, this);
         let renderJob = new ForwardRenderJob(view);
         this.renderJobs.set(view, renderJob);
 
@@ -550,17 +593,14 @@ export class Engine3D {
             this.inputSystem = null;
         }
 
-        // Remove this engine's views from the shared ComponentCollect maps so
-        // that other running engines don't iterate stale entries.
-        if (this.views) {
-            for (const view of this.views) {
-                ComponentCollect.componentsUpdateList?.delete(view);
-                ComponentCollect.componentsLateUpdateList?.delete(view);
-                ComponentCollect.componentsBeforeUpdateList?.delete(view);
-                ComponentCollect.componentsComputeList?.delete(view);
-                ComponentCollect.componentsEnablePickerList?.delete(view);
-                ComponentCollect.graphicComponent?.delete(view);
-            }
+        // Clear this engine's per-instance ComponentCollect context
+        if (this.componentCollect) {
+            this.componentCollect.componentsUpdateList.clear();
+            this.componentCollect.componentsLateUpdateList.clear();
+            this.componentCollect.componentsBeforeUpdateList.clear();
+            this.componentCollect.componentsComputeList.clear();
+            this.componentCollect.componentsEnablePickerList.clear();
+            this.componentCollect.graphicComponent.clear();
         }
 
         // Release per-engine GPU resources from the shared caches.
@@ -620,9 +660,6 @@ export class Engine3D {
         Interpolator.tick(Time.delta);
 
         let views = this.views;
-        // Build a fast-lookup set so ComponentCollect iterations are scoped to
-        // this engine's views and don't accidentally process other instances' views.
-        const viewSet = new Set<View3D>(views);
         let i = 0;
         for (i = 0; i < views.length; i++) {
             const view = views[i];
@@ -634,9 +671,10 @@ export class Engine3D {
         if (this._beforeRender)
             await this._beforeRender();
 
-        for (const iterator of ComponentCollect.componentsBeforeUpdateList) {
+        const cc = this.componentCollect;
+
+        for (const iterator of cc.componentsBeforeUpdateList) {
             let k = iterator[0];
-            if (!viewSet.has(k)) continue;
             let v = iterator[1];
             for (const iterator2 of v) {
                 let f = iterator2[0];
@@ -648,9 +686,8 @@ export class Engine3D {
         }
 
         let command = webGPUContext.device.createCommandEncoder();
-        for (const iterator of ComponentCollect.componentsComputeList) {
+        for (const iterator of cc.componentsComputeList) {
             let k = iterator[0];
-            if (!viewSet.has(k)) continue;
             let v = iterator[1];
             for (const iterator2 of v) {
                 let f = iterator2[0];
@@ -663,9 +700,8 @@ export class Engine3D {
 
         webGPUContext.device.queue.submit([command.finish()]);
 
-        for (const iterator of ComponentCollect.componentsUpdateList) {
+        for (const iterator of cc.componentsUpdateList) {
             let k = iterator[0];
-            if (!viewSet.has(k)) continue;
             let v = iterator[1];
             for (const iterator2 of v) {
                 let f = iterator2[0];
@@ -676,9 +712,8 @@ export class Engine3D {
             }
         }
 
-        for (const iterator of ComponentCollect.graphicComponent) {
+        for (const iterator of cc.graphicComponent) {
             let k = iterator[0];
-            if (!viewSet.has(k)) continue;
             let v = iterator[1];
             for (const iterator2 of v) {
                 let f = iterator2[0];
@@ -704,9 +739,8 @@ export class Engine3D {
             v.renderFrame();
         });
 
-        for (const iterator of ComponentCollect.componentsLateUpdateList) {
+        for (const iterator of cc.componentsLateUpdateList) {
             let k = iterator[0];
-            if (!viewSet.has(k)) continue;
             let v = iterator[1];
             for (const iterator2 of v) {
                 let f = iterator2[0];

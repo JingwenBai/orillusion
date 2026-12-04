@@ -5,8 +5,7 @@
  */
 
 let _activeContext: any = null;
-let _activeEngineId: string = 'default';
-const _viewContextMap = new Map<any, any>();
+const _viewEngineMap = new Map<any, any>();
 
 export const EngineRegistry = {
     get active(): any {
@@ -15,28 +14,28 @@ export const EngineRegistry = {
 
     setActive(ctx: any) {
         _activeContext = ctx;
-        _activeEngineId = ctx?._engineId ?? 'default';
     },
 
-    get activeEngineId(): string {
-        return _activeEngineId;
+    /**
+     * Register a view→engine mapping.
+     * Called by Engine3D.startRenderView / startRenderViews.
+     */
+    register(view: any, engine: any) {
+        _viewEngineMap.set(view, engine);
     },
 
-    registerView(view: any, ctx: any) {
-        _viewContextMap.set(view, ctx);
-    },
-
-    unregisterView(view: any) {
-        _viewContextMap.delete(view);
+    unregister(view: any) {
+        _viewEngineMap.delete(view);
     },
 
     getByView(view: any): any {
-        return _viewContextMap.get(view) ?? null;
+        // Prefer the view's own engine reference if available
+        return view?.engine ?? _viewEngineMap.get(view) ?? null;
     },
 
     getByScene(scene: any): any {
         if (scene?.view) {
-            return _viewContextMap.get(scene.view) ?? null;
+            return scene.view.engine ?? _viewEngineMap.get(scene.view) ?? null;
         }
         return null;
     },
