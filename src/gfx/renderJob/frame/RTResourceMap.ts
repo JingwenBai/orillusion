@@ -4,18 +4,42 @@ import { GPUContext } from '../GPUContext';
 import { RTFrame } from './RTFrame';
 import { RTResourceConfig } from '../config/RTResourceConfig';
 import { RenderTexture } from '../../../textures/RenderTexture';
+import { getActiveEngine } from '../../../core/EngineContext';
+
+interface RTEngineData {
+    rtTextureMap: Map<string, RenderTexture>;
+    rtViewQuad: Map<string, ViewQuad>;
+}
+
 /**
  * @internal
  * @group Post
  */
 export class RTResourceMap {
 
-    public static rtTextureMap: Map<string, RenderTexture>;
-    public static rtViewQuad: Map<string, ViewQuad>;
+    private static _data: WeakMap<object, RTEngineData> = new WeakMap();
+
+    private static _getData(): RTEngineData {
+        const engine = getActiveEngine() as object;
+        if (!engine) throw new Error('RTResourceMap: no active engine');
+        let d = this._data.get(engine);
+        if (!d) {
+            d = { rtTextureMap: new Map(), rtViewQuad: new Map() };
+            this._data.set(engine, d);
+        }
+        return d;
+    }
+
+    public static get rtTextureMap(): Map<string, RenderTexture> {
+        return this._getData().rtTextureMap;
+    }
+
+    public static get rtViewQuad(): Map<string, ViewQuad> {
+        return this._getData().rtViewQuad;
+    }
 
     public static init() {
-        this.rtTextureMap = new Map<string, RenderTexture>();
-        this.rtViewQuad = new Map<string, ViewQuad>();
+        this._getData();
     }
 
     public static createRTTexture(name: string, rtWidth: number, rtHeight: number, format: GPUTextureFormat, useMipmap: boolean = false, sampleCount: number = 0) {

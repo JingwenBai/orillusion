@@ -4,6 +4,7 @@ import { GlobalUniformGroup } from "./GlobalUniformGroup";
 import { LightEntries } from "./groups/LightEntries";
 import { ReflectionEntries } from "./groups/ReflectionEntries";
 import { MatrixBindGroup } from "./MatrixBindGroup";
+import { getActiveEngine } from "../../../../../core/EngineContext";
 
 /**
  * @internal
@@ -14,10 +15,19 @@ export class GlobalBindGroup {
     private static _cameraBindGroups: Map<Camera3D, GlobalUniformGroup>;
     private static _lightEntriesMap: Map<Scene3D, LightEntries>;
     private static _reflectionEntriesMap: Map<Scene3D, ReflectionEntries>;
-    public static modelMatrixBindGroup: MatrixBindGroup;
+
+    private static _matrixBindGroups: WeakMap<object, MatrixBindGroup> = new WeakMap();
+
+    public static get modelMatrixBindGroup(): MatrixBindGroup {
+        const engine = getActiveEngine() as object;
+        if (!engine) throw new Error('GlobalBindGroup: no active engine');
+        return this._matrixBindGroups.get(engine);
+    }
 
     public static init() {
-        this.modelMatrixBindGroup = new MatrixBindGroup();
+        const engine = getActiveEngine() as object;
+        if (!engine) throw new Error('GlobalBindGroup.init: no active engine');
+        this._matrixBindGroups.set(engine, new MatrixBindGroup());
         this._cameraBindGroups = new Map<Camera3D, GlobalUniformGroup>();
         this._lightEntriesMap = new Map<Scene3D, LightEntries>();
         this._reflectionEntriesMap = new Map<Scene3D, ReflectionEntries>();
