@@ -70,46 +70,18 @@ export class Context3D extends CEventDispatcher {
         this.canvas.style['touch-action'] = 'none';
         this.canvas.style['object-fit'] = 'cover';
 
-        // check webgpu support
-        if (navigator.gpu === undefined) {
-            throw new Error('Your browser does not support WebGPU!');
-        }
+        // ensure shared GPU device is initialized
+        await GPUDeviceManager.ensureInit();
 
-        // request adapter
-        this.adapter = await navigator.gpu.requestAdapter({
-            powerPreference: 'high-performance',
-            // powerPreference: 'low-power',
-        });
-
-        if (this.adapter == null) {
-            throw new Error('Your browser does not support WebGPU!');
-        }
-
-        // request device
-        this.device = await this.adapter.requestDevice({
-            requiredFeatures: [
-                "bgra8unorm-storage",
-                "depth-clip-control",
-                "depth32float-stencil8",
-                "indirect-first-instance",
-                "rg11b10ufloat-renderable",
-            ],
-            requiredLimits: {
-                minUniformBufferOffsetAlignment: 256,
-                maxStorageBufferBindingSize: this.adapter.limits.maxStorageBufferBindingSize
-            }
-        });
-
-        if (this.device == null) {
-            throw new Error('Your browser does not support WebGPU!');
-        }
+        // copy shared device references to this context instance
+        this.adapter = GPUDeviceManager.adapter;
+        this.device = GPUDeviceManager.device;
+        this.presentationFormat = GPUDeviceManager.presentationFormat;
 
         this._pixelRatio = this.canvasConfig?.devicePixelRatio || window.devicePixelRatio || 1;
         this._pixelRatio = Math.min(this._pixelRatio, 2.0);
 
-        // configure webgpu context
-        this.device.label = 'device';
-        this.presentationFormat = navigator.gpu.getPreferredCanvasFormat();
+        // configure this canvas's webgpu context
         this.context = this.canvas.getContext('webgpu');
         this.context.configure({
             device: this.device,
@@ -148,6 +120,84 @@ export class Context3D extends CEventDispatcher {
 }
 
 /**
+ * Manages the shared WebGPU adapter and device across all Engine3D instances.
+ * Multiple canvases can share one GPUDevice for efficiency.
  * @internal
  */
-export let webGPUContext = new Context3D();
+export class GPUDeviceManager {
+    public static adapter: GPUAdapter;
+    public static device: GPUDevice;
+    public static presentationFormat: GPUTextureFormat;
+    private static _initPromise: Promise<void> | null = null;
+
+    public static async ensureInit(): Promise<void> {
+        if (this._initPromise) return this._initPromise;
+        this._initPromise = this._doInit();
+        return this._initPromise;
+    }
+
+    private static async _doInit(): Promise<void> {
+        if (navigator.gpu === undefined) {
+            throw new Error('Your browser does not support WebGPU!');
+        }
+
+        this.adapter = await navigator.gpu.requestAdapter({
+            powerPreference: 'high-performance',
+        });
+
+        if (this.adapter == null) {
+            throw new Error('Your browser does not support WebGPU!');
+        }
+
+        this.device = await this.adapter.requestDevice({
+            requiredFeatures: [
+                "bgra8unorm-storage",
+                "depth-clip-control",
+                "depth32float-stencil8",
+                "indirect-first-instance",
+                "rg11b10ufloat-renderable",
+            ],
+            requiredLimits: {
+                minUniformBufferOffsetAlignment: 256,
+                maxStorageBufferBindingSize: this.adapter.limits.maxStorageBufferBindingSize
+            }
+        });
+
+        if (this.device == null) {
+            throw new Error('Your browser does not support WebGPU!');
+        }
+
+        this.device.label = 'device';
+        this.presentationFormat = navigator.gpu.getPreferredCanvasFormat();
+    }
+}
+
+// The currently-active Context3D (set by activateContext before each frame)
+let _activeContext: Context3D = new Context3D();
+
+/**
+ * Activate a specific Context3D as the globally-visible webGPUContext.
+ * Call before rendering a frame for a specific Engine3D instance.
+ * @internal
+ */
+export function activateContext(ctx: Context3D): void {
+    _activeContext = ctx;
+}
+
+/**
+ * @internal
+ * Proxy-based export: stable object reference that always delegates to the
+ * currently-active Context3D. All Engine3D instances share this reference but
+ * each activates its own Context3D before rendering.
+ */
+export const webGPUContext: Context3D = new Proxy({} as Context3D, {
+    get(_t, prop: string | symbol) {
+        const val = (_activeContext as any)[prop as string];
+        if (typeof val === 'function') return (val as Function).bind(_activeContext);
+        return val;
+    },
+    set(_t, prop: string | symbol, value: any) {
+        (_activeContext as any)[prop as string] = value;
+        return true;
+    }
+}) as Context3D;

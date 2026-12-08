@@ -7,12 +7,29 @@ import { RTResourceConfig } from "../config/RTResourceConfig";
 import { RTFrame } from "./RTFrame";
 import { RTResourceMap } from "./RTResourceMap";
 
+// Module-level active GBuffer map — set by Engine3D before each frame
+let _activeGBufferMap: Map<string, GBufferFrame> = new Map<string, GBufferFrame>();
+
+/**
+ * Activate a specific GBuffer map as the globally-active one.
+ * @internal
+ */
+export function activateGBufferMap(map: Map<string, GBufferFrame>): void {
+    _activeGBufferMap = map;
+}
+
 export class GBufferFrame extends RTFrame {
     public static colorPass_GBuffer: string = "ColorPassGBuffer";
     public static reflections_GBuffer: string = "reflections_GBuffer";
     public static gui_GBuffer: string = "gui_GBuffer";
-    public static gBufferMap: Map<string, GBufferFrame> = new Map<string, GBufferFrame>();
-    // public static bufferTexture: boolean = false;
+
+    // Per-instance GBuffer map — accessed via static getter/setter
+    public static get gBufferMap(): Map<string, GBufferFrame> {
+        return _activeGBufferMap;
+    }
+    public static set gBufferMap(v: Map<string, GBufferFrame>) {
+        _activeGBufferMap = v;
+    }
 
     private _colorBufferTex: RenderTexture;
     private _compressGBufferTex: RenderTexture;
@@ -72,7 +89,6 @@ export class GBufferFrame extends RTFrame {
         if (!GBufferFrame.gBufferMap.has(key)) {
             gBuffer = new GBufferFrame();
             let size = webGPUContext.presentationSize;
-            // gBuffer.createGBuffer(key, size[0], size[1]);
             gBuffer.createGBuffer(
                 key,
                 fixedWidth == 0 ? size[0] : fixedWidth,
