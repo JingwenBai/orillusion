@@ -149,5 +149,16 @@ export class Context3D extends CEventDispatcher {
 
 /**
  * @internal
+ * Active WebGPU context for the current engine frame.
+ * Updated by Engine3D before each frame via setActiveContext().
  */
-export let webGPUContext = new Context3D();
+export let webGPUContext: Context3D = null;
+
+/**
+ * @internal
+ * Activate a Context3D instance as the current webGPUContext.
+ * Called by Engine3D.init() and before each engine frame.
+ */
+export function setActiveContext(ctx: Context3D): void {
+    webGPUContext = ctx;
+}
