@@ -23,7 +23,6 @@ import { Matrix4 } from './math/Matrix4';
 import { FXAAPost } from './gfx/renderJob/post/FXAAPost';
 import { PostProcessingComponent } from './components/post/PostProcessingComponent';
 import { GBufferFrame } from './gfx/renderJob/frame/GBufferFrame';
-import { EntityCollect } from './gfx/renderJob/collect/EntityCollect';
 
 /**
  * Orillusion 3D Engine
@@ -71,11 +70,6 @@ export class Engine3D {
      * Per-engine render texture resource map
      */
     public rtResourceMap: RTResourceMap;
-
-    /**
-     * Per-engine entity collect
-     */
-    public entityCollect: EntityCollect;
 
     /**
      * Per-engine canvas context (canvas, swap chain, viewport size)
@@ -363,28 +357,28 @@ export class Engine3D {
      * get render window size width and height
      */
     public static get size(): number[] {
-        return Engine3D._default?.canvasCtx?.presentationSize ?? webGPUContext.presentationSize;
+        return webGPUContext.presentationSize;
     }
 
     /**
      * get render window aspect
      */
     public static get aspect(): number {
-        return Engine3D._default?.canvasCtx?.aspect ?? webGPUContext.aspect;
+        return webGPUContext.aspect;
     }
 
     /**
      * get render window size width
      */
     public static get width(): number {
-        return Engine3D._default?.canvasCtx?.windowWidth ?? webGPUContext.windowWidth;
+        return webGPUContext.windowWidth;
     }
 
     /**
      * get render window size height
      */
     public static get height(): number {
-        return Engine3D._default?.canvasCtx?.windowHeight ?? webGPUContext.windowHeight;
+        return webGPUContext.windowHeight;
     }
 
     // ─── Instance getters ─────────────────────────────────────────────────────
@@ -489,8 +483,8 @@ export class Engine3D {
             this.canvasCtx.context = webGPUContext.context;
             this.canvasCtx.windowWidth = webGPUContext.windowWidth;
             this.canvasCtx.windowHeight = webGPUContext.windowHeight;
-            this.canvasCtx.presentationSize[0] = webGPUContext.windowWidth;
-            this.canvasCtx.presentationSize[1] = webGPUContext.windowHeight;
+            // Share the same array so resize mutations in webGPUContext are visible here
+            this.canvasCtx.presentationSize = webGPUContext.presentationSize;
             this.canvasCtx.aspect = webGPUContext.aspect;
             this.canvasCtx.pixelRatio = webGPUContext.pixelRatio;
             this.canvasCtx.canvasConfig = descriptor.canvasConfig;
@@ -518,9 +512,6 @@ export class Engine3D {
 
         // Per-instance RTResourceMap
         this.rtResourceMap = new RTResourceMap();
-
-        // Per-instance EntityCollect
-        this.entityCollect = new EntityCollect();
 
         // Per-instance resources
         this.res = new Res();
