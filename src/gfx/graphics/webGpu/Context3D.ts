@@ -4,6 +4,61 @@ import { CResizeEvent } from '../../../event/CResizeEvent';
 import { CanvasConfig } from './CanvasConfig';
 
 /**
+ * Canvas-specific rendering context (one per Engine3D instance)
+ * @internal
+ */
+export class CanvasContext {
+    public canvas: HTMLCanvasElement;
+    public context: GPUCanvasContext;
+    public aspect: number = 1;
+    public presentationSize: number[] = [0, 0];
+    public windowWidth: number = 0;
+    public windowHeight: number = 0;
+    public pixelRatio: number = 1.0;
+    public canvasConfig: CanvasConfig;
+    private _resizeEvent: CEvent;
+
+    constructor() {
+        this._resizeEvent = new CResizeEvent(CResizeEvent.RESIZE, { width: 0, height: 0 });
+    }
+
+    public setup(canvas: HTMLCanvasElement, device: GPUDevice, format: GPUTextureFormat, canvasConfig?: CanvasConfig) {
+        this.canvas = canvas;
+        this.canvasConfig = canvasConfig;
+        this.pixelRatio = canvasConfig?.devicePixelRatio || window.devicePixelRatio || 1;
+        this.pixelRatio = Math.min(this.pixelRatio, 2.0);
+
+        this.context = canvas.getContext('webgpu');
+        this.context.configure({
+            device,
+            format,
+            usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+            alphaMode: 'premultiplied',
+            colorSpace: 'srgb'
+        });
+
+        const resizeObserver = new ResizeObserver(() => {
+            this.updateSize();
+            Texture.destroyTexture();
+        });
+        resizeObserver.observe(canvas);
+        this.updateSize();
+    }
+
+    public updateSize() {
+        let w = Math.floor(this.canvas.clientWidth * this.pixelRatio);
+        let h = Math.floor(this.canvas.clientHeight * this.pixelRatio);
+        if (w !== this.windowWidth || h !== this.windowHeight) {
+            this.canvas.width = this.windowWidth = w;
+            this.canvas.height = this.windowHeight = h;
+            this.presentationSize[0] = this.windowWidth;
+            this.presentationSize[1] = this.windowHeight;
+            this.aspect = this.windowWidth / this.windowHeight;
+        }
+    }
+}
+
+/**
  * @internal
  */
 export class Context3D extends CEventDispatcher {
@@ -20,6 +75,9 @@ export class Context3D extends CEventDispatcher {
     public canvasConfig: CanvasConfig;
     private _pixelRatio: number = 1.0;
     private _resizeEvent: CEvent;
+
+    /** Whether the shared WebGPU device has been initialized */
+    public static isInitialized: boolean = false;
 
     public get pixelRatio() {
         return this._pixelRatio;
@@ -127,6 +185,7 @@ export class Context3D extends CEventDispatcher {
 
         resizeObserver.observe(this.canvas);
         this.updateSize();
+        Context3D.isInitialized = true;
         return true;
     }
 
@@ -144,6 +203,45 @@ export class Context3D extends CEventDispatcher {
             this._resizeEvent.data.height = this.windowHeight;
             this.dispatchEvent(this._resizeEvent);
         }
+    }
+
+    /**
+     * Create an additional canvas context that shares the existing GPUDevice.
+     * Call only after init() has been called.
+     * @param canvasConfig
+     */
+    public async initAdditionalCanvas(canvasConfig?: CanvasConfig): Promise<CanvasContext> {
+        let canvas: HTMLCanvasElement;
+
+        if (canvasConfig && canvasConfig.canvas) {
+            canvas = canvasConfig.canvas;
+            if (!canvas.style.width) canvas.style.width = canvas.width + 'px';
+            if (!canvas.style.height) canvas.style.height = canvas.height + 'px';
+        } else {
+            canvas = document.createElement('canvas');
+            canvas.style.position = 'absolute';
+            canvas.style.top = '0px';
+            canvas.style.left = '0px';
+            canvas.style.width = '100%';
+            canvas.style.height = '100%';
+            canvas.style.zIndex = canvasConfig?.zIndex ? canvasConfig.zIndex.toString() : '0';
+            document.body.appendChild(canvas);
+        }
+
+        if (canvasConfig && canvasConfig.backgroundImage) {
+            canvas.style.background = `url(${canvasConfig.backgroundImage})`;
+            canvas.style['background-size'] = 'cover';
+            canvas.style['background-position'] = 'center';
+        } else {
+            canvas.style.background = 'transparent';
+        }
+
+        canvas.style['touch-action'] = 'none';
+        canvas.style['object-fit'] = 'cover';
+
+        const canvasCtx = new CanvasContext();
+        canvasCtx.setup(canvas, this.device, this.presentationFormat, canvasConfig);
+        return canvasCtx;
     }
 }
 

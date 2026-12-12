@@ -250,8 +250,9 @@ export class DDGIProbeRenderer extends RendererBase {
         this.rendProbe(view);
         let probeBeRendered = this.probeRenderResult.count > 0;
 
-        if (EntityCollect.instance.state.giLightingChange || probeBeRendered || Engine3D.setting.gi.realTimeGI) {
-            EntityCollect.instance.state.giLightingChange = false;
+        const _giState = EntityCollect.instance.getState(view.scene);
+        if (_giState.giLightingChange || probeBeRendered || Engine3D.setting.gi.realTimeGI) {
+            _giState.giLightingChange = false;
             this.lightingPass.compute(view, this.rendererPassState);
             this.bouncePass.compute(view, this.rendererPassState);
             this.irradianceComputePass.compute(view, this.rendererPassState);

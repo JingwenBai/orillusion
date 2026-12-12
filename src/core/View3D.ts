@@ -9,6 +9,12 @@ import { Camera3D } from "./Camera3D";
 import { Scene3D } from "./Scene3D";
 
 export class View3D extends CEventListener {
+    /**
+     * The Engine3D instance that owns this view.
+     * Set automatically when the view is added via engine.startRenderView().
+     */
+    public engine: import('../Engine3D').Engine3D = null;
+
     private _camera: Camera3D;
     private _scene: Scene3D;
     private _viewPort: Vector4;

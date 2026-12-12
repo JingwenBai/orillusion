@@ -7,6 +7,7 @@ import { Texture } from "../graphics/webGpu/core/texture/Texture";
 import { ComputeShader } from "../graphics/webGpu/shader/ComputeShader";
 import { RenderShaderPass } from "../graphics/webGpu/shader/RenderShaderPass";
 import { RendererPassState } from "./passRenderer/state/RendererPassState";
+import { Engine3D } from "../../Engine3D";
 
 /**
  * WebGPU api use context
@@ -167,11 +168,14 @@ export class GPUContext {
         } else {
             let att0 = renderPassState.renderPassDescriptor.colorAttachments[0];
             if (att0) {
+                // Use the current engine's canvas context for the swap chain
+                const canvasCtx = Engine3D.currentRendering?.canvasCtx;
+                const gpuCanvasContext = canvasCtx?.context ?? webGPUContext.context;
                 if (renderPassState.multisample > 0) {
                     att0.view = renderPassState.multiTexture.createView();
-                    att0.resolveTarget = webGPUContext.context.getCurrentTexture().createView();
+                    att0.resolveTarget = gpuCanvasContext.getCurrentTexture().createView();
                 } else {
-                    att0.view = webGPUContext.context.getCurrentTexture().createView();
+                    att0.view = gpuCanvasContext.getCurrentTexture().createView();
                 }
             }
             return command.beginRenderPass(renderPassState.renderPassDescriptor);

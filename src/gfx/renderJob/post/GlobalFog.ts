@@ -216,10 +216,12 @@ export class GlobalFog extends PostBase {
 
 
     private _lastSkyTexture: Texture;
+    private _currentView: View3D;
     private getSkyTexture(): Texture {
         let texture = Engine3D.res.defaultSky as Texture;
-        if (EntityCollect.instance.sky instanceof SkyRenderer) {
-            texture = EntityCollect.instance.sky.map;
+        const sky = this._currentView ? EntityCollect.instance.getSky(this._currentView.scene) : null;
+        if (sky instanceof SkyRenderer) {
+            texture = sky.map;
         }
         return texture;
     }
@@ -228,6 +230,7 @@ export class GlobalFog extends PostBase {
      * @internal
      */
     render(view: View3D, command: GPUCommandEncoder) {
+        this._currentView = view;
         if (!this.fogCompute) {
             this.createResource();
             this.createCompute(view);

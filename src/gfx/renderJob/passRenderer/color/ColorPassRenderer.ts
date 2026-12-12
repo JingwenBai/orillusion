@@ -93,7 +93,7 @@ export class ColorPassRenderer extends RendererBase {
                 this.drawNodes(view, this.renderContext, collectInfo.transparentList, occlusionSystem, clusterLightingBuffer);
             }
 
-            let graphicsList = EntityCollect.instance.getGraphicList();
+            let graphicsList = EntityCollect.instance.getGraphicList(view.scene);
             for (let i = 0; i < graphicsList.length; i++) {
                 const graphic3DRenderNode = graphicsList[i];
                 graphic3DRenderNode.nodeUpdate(view, this._rendererType, this.splitRendererPassState, clusterLightingBuffer);

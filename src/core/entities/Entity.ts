@@ -314,10 +314,14 @@ export class Entity extends CEventDispatcher {
             this.components.clear();
         } else {
             ComponentCollect.waitStartComponent.forEach((v, k) => {
+                // Only process components belonging to this scene
+                if (k.transform.scene3D !== this) return;
                 while (v.length > 0) {
                     const element = v.shift();
                     element[`__start`]();
-                    ComponentCollect.waitStartComponent.delete(element.object3D);
+                }
+                if (v.length === 0) {
+                    ComponentCollect.waitStartComponent.delete(k);
                 }
             });
         }
