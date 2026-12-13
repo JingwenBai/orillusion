@@ -56,11 +56,16 @@ export class EntityCollect {
     private _collectInfo: CollectInfo;
 
     private rendererOctree: Octree;
+
     public static get instance() {
         if (!this._instance) {
             this._instance = new EntityCollect();
         }
         return this._instance;
+    }
+
+    public static set instance(v: EntityCollect) {
+        this._instance = v;
     }
 
     constructor() {

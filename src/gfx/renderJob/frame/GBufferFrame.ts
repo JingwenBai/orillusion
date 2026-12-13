@@ -11,7 +11,29 @@ export class GBufferFrame extends RTFrame {
     public static colorPass_GBuffer: string = "ColorPassGBuffer";
     public static reflections_GBuffer: string = "reflections_GBuffer";
     public static gui_GBuffer: string = "gui_GBuffer";
-    public static gBufferMap: Map<string, GBufferFrame> = new Map<string, GBufferFrame>();
+
+    // Per-instance gBufferMap for multi-instance support
+    public gBufferMap: Map<string, GBufferFrame>;
+
+    // ===== Static singleton (backward compat) =====
+    private static _instance: GBufferFrame;
+
+    public static get instance(): GBufferFrame {
+        if (!this._instance) {
+            this._instance = new GBufferFrame();
+        }
+        return this._instance;
+    }
+
+    public static set instance(v: GBufferFrame) {
+        this._instance = v;
+    }
+
+    // Static gBufferMap delegates to singleton instance
+    public static get gBufferMap(): Map<string, GBufferFrame> {
+        return GBufferFrame.instance.gBufferMap;
+    }
+
     // public static bufferTexture: boolean = false;
 
     private _colorBufferTex: RenderTexture;
@@ -19,6 +41,7 @@ export class GBufferFrame extends RTFrame {
 
     constructor() {
         super([], []);
+        this.gBufferMap = new Map<string, GBufferFrame>();
     }
 
     createGBuffer(key: string, rtWidth: number, rtHeight: number, autoResize: boolean = true, outColor: boolean = true, depthTexture?: RenderTexture) {
@@ -68,11 +91,14 @@ export class GBufferFrame extends RTFrame {
      * @internal
      */
     public static getGBufferFrame(key: string, fixedWidth: number = 0, fixedHeight: number = 0, outColor: boolean = true, depthTexture?: RenderTexture): GBufferFrame {
+        return GBufferFrame.instance.getGBufferFrame(key, fixedWidth, fixedHeight, outColor, depthTexture);
+    }
+
+    public getGBufferFrame(key: string, fixedWidth: number = 0, fixedHeight: number = 0, outColor: boolean = true, depthTexture?: RenderTexture): GBufferFrame {
         let gBuffer: GBufferFrame;
-        if (!GBufferFrame.gBufferMap.has(key)) {
+        if (!this.gBufferMap.has(key)) {
             gBuffer = new GBufferFrame();
             let size = webGPUContext.presentationSize;
-            // gBuffer.createGBuffer(key, size[0], size[1]);
             gBuffer.createGBuffer(
                 key,
                 fixedWidth == 0 ? size[0] : fixedWidth,
@@ -81,13 +107,12 @@ export class GBufferFrame extends RTFrame {
                 outColor,
                 depthTexture
             );
-            GBufferFrame.gBufferMap.set(key, gBuffer);
+            this.gBufferMap.set(key, gBuffer);
         } else {
-            gBuffer = GBufferFrame.gBufferMap.get(key);
+            gBuffer = this.gBufferMap.get(key);
         }
         return gBuffer;
     }
-
 
     public static getGUIBufferFrame() {
         let colorRTFrame = this.getGBufferFrame(this.colorPass_GBuffer);

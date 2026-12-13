@@ -15,6 +15,12 @@ export class Scene3D extends Object3D {
     private skyObject: Object3D;
     public envMapChange: boolean = true;
     public view: View3D;
+
+    /**
+     * The Engine3D instance that owns this scene.
+     * Set automatically by Engine3D.startRenderView / startRenderViews.
+     */
+    public engine: any = null;
     /**
      *
      * @constructor

@@ -11,27 +11,99 @@ import { GlobalUniformGroup } from '../../graphics/webGpu/core/bindGroups/Global
  */
 export class ShadowLightsCollect {
 
-    public static maxNumDirectionShadow = 8;
-    public static maxNumPointShadow = 8;
+    // ===== Instance state =====
+    public maxNumDirectionShadow: number = 8;
+    public maxNumPointShadow: number = 8;
 
-    public static directionLightList: Map<Scene3D, ILight[]>;
-    public static pointLightList: Map<Scene3D, ILight[]>;
-    public static shadowLights: Map<Scene3D, Float32Array>;
+    public directionLightList: Map<Scene3D, ILight[]>;
+    public pointLightList: Map<Scene3D, ILight[]>;
+    public shadowLights: Map<Scene3D, Float32Array>;
 
-    public static init() {
+    constructor() {
         this.directionLightList = new Map<Scene3D, ILight[]>();
         this.pointLightList = new Map<Scene3D, ILight[]>();
         this.shadowLights = new Map<Scene3D, Float32Array>();
     }
 
+    // ===== Static singleton (backward compat) =====
+    private static _instance: ShadowLightsCollect;
+
+    public static get instance(): ShadowLightsCollect {
+        if (!this._instance) {
+            this._instance = new ShadowLightsCollect();
+        }
+        return this._instance;
+    }
+
+    public static set instance(v: ShadowLightsCollect) {
+        this._instance = v;
+    }
+
+    // Static data getters delegate to singleton
+    public static get maxNumDirectionShadow(): number { return ShadowLightsCollect.instance.maxNumDirectionShadow; }
+    public static set maxNumDirectionShadow(v: number) { ShadowLightsCollect.instance.maxNumDirectionShadow = v; }
+
+    public static get maxNumPointShadow(): number { return ShadowLightsCollect.instance.maxNumPointShadow; }
+    public static set maxNumPointShadow(v: number) { ShadowLightsCollect.instance.maxNumPointShadow = v; }
+
+    public static get directionLightList(): Map<Scene3D, ILight[]> { return ShadowLightsCollect.instance.directionLightList; }
+    public static get pointLightList(): Map<Scene3D, ILight[]> { return ShadowLightsCollect.instance.pointLightList; }
+    public static get shadowLights(): Map<Scene3D, Float32Array> { return ShadowLightsCollect.instance.shadowLights; }
+
+    // ===== Static methods delegate to instance =====
+
+    public static init() {
+        ShadowLightsCollect.instance.init();
+    }
+
     public static createBuffer(view: View3D) {
+        ShadowLightsCollect.instance.createBuffer(view);
+    }
+
+    public static getShadowLightList(light: ILight) {
+        return ShadowLightsCollect.instance.getShadowLightList(light);
+    }
+
+    public static getShadowLightWhichScene(scene: Scene3D, type: LightType) {
+        return ShadowLightsCollect.instance.getShadowLightWhichScene(scene, type);
+    }
+
+    public static getDirectShadowLightWhichScene(scene: Scene3D) {
+        return ShadowLightsCollect.instance.getDirectShadowLightWhichScene(scene);
+    }
+
+    public static getPointShadowLightWhichScene(scene: Scene3D) {
+        return ShadowLightsCollect.instance.getPointShadowLightWhichScene(scene);
+    }
+
+    public static addShadowLight(light: ILight) {
+        return ShadowLightsCollect.instance.addShadowLight(light);
+    }
+
+    public static removeShadowLight(light: ILight) {
+        return ShadowLightsCollect.instance.removeShadowLight(light);
+    }
+
+    public static update(view: View3D) {
+        ShadowLightsCollect.instance.update(view);
+    }
+
+    // ===== Instance methods =====
+
+    public init() {
+        this.directionLightList = new Map<Scene3D, ILight[]>();
+        this.pointLightList = new Map<Scene3D, ILight[]>();
+        this.shadowLights = new Map<Scene3D, Float32Array>();
+    }
+
+    public createBuffer(view: View3D) {
         if (!this.shadowLights.has(view.scene)) {
             let list = new Float32Array(16);
             this.shadowLights.set(view.scene, list);
         }
     }
 
-    static getShadowLightList(light: ILight) {
+    public getShadowLightList(light: ILight) {
         if (!light.transform.view3D) return null;
         if (light.lightData.lightType == LightType.DirectionLight) {
             let list = this.directionLightList.get(light.transform.view3D.scene);
@@ -57,7 +129,7 @@ export class ShadowLightsCollect {
         }
     }
 
-    static getShadowLightWhichScene(scene: Scene3D, type: LightType) {
+    public getShadowLightWhichScene(scene: Scene3D, type: LightType) {
         if (type == LightType.DirectionLight) {
             let list = this.directionLightList.get(scene);
             if (!list) {
@@ -75,7 +147,7 @@ export class ShadowLightsCollect {
         }
     }
 
-    static getDirectShadowLightWhichScene(scene: Scene3D) {
+    public getDirectShadowLightWhichScene(scene: Scene3D) {
         let list = this.directionLightList.get(scene);
         if (!list) {
             list = [];
@@ -84,7 +156,7 @@ export class ShadowLightsCollect {
         return list;
     }
 
-    static getPointShadowLightWhichScene(scene: Scene3D) {
+    public getPointShadowLightWhichScene(scene: Scene3D) {
         let list = this.pointLightList.get(scene);
         if (!list) {
             list = [];
@@ -93,7 +165,7 @@ export class ShadowLightsCollect {
         return list;
     }
 
-    static addShadowLight(light: ILight) {
+    public addShadowLight(light: ILight) {
         if (!light.transform.view3D) return null;
         let scene = light.transform.view3D.scene;
 
@@ -126,12 +198,11 @@ export class ShadowLightsCollect {
                 list.push(light);
             }
 
-
             return list;
         }
     }
 
-    public static removeShadowLight(light: ILight) {
+    public removeShadowLight(light: ILight) {
         light.lightData.castShadowIndex = -1;
         if (!light.transform.view3D) return null;
         if (light.lightData.lightType == LightType.DirectionLight) {
@@ -157,12 +228,10 @@ export class ShadowLightsCollect {
         }
     }
 
-
-    public static update(view: View3D) {
-
+    public update(view: View3D) {
         let shadowLights = this.shadowLights.get(view.scene);
-        let directionLightList = ShadowLightsCollect.directionLightList.get(view.scene);
-        let pointLightList = ShadowLightsCollect.pointLightList.get(view.scene);
+        let directionLightList = this.directionLightList.get(view.scene);
+        let pointLightList = this.pointLightList.get(view.scene);
 
         let nDirShadowStart: number = 0;
         let nDirShadowEnd: number = 0;
