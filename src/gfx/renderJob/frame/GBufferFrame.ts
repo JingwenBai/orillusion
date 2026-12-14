@@ -6,13 +6,24 @@ import { RTDescriptor } from "../../graphics/webGpu/descriptor/RTDescriptor";
 import { RTResourceConfig } from "../config/RTResourceConfig";
 import { RTFrame } from "./RTFrame";
 import { RTResourceMap } from "./RTResourceMap";
+import { Engine3D } from "../../../Engine3D";
 
 export class GBufferFrame extends RTFrame {
     public static colorPass_GBuffer: string = "ColorPassGBuffer";
     public static reflections_GBuffer: string = "reflections_GBuffer";
     public static gui_GBuffer: string = "gui_GBuffer";
-    public static gBufferMap: Map<string, GBufferFrame> = new Map<string, GBufferFrame>();
+    private static _perEngineMap: WeakMap<object, Map<string, GBufferFrame>> = new WeakMap();
+    private static _globalMap: Map<string, GBufferFrame> = new Map<string, GBufferFrame>();
     // public static bufferTexture: boolean = false;
+
+    public static get gBufferMap(): Map<string, GBufferFrame> {
+        const engine = Engine3D._current;
+        if (!engine) return GBufferFrame._globalMap;
+        if (!GBufferFrame._perEngineMap.has(engine)) {
+            GBufferFrame._perEngineMap.set(engine, new Map<string, GBufferFrame>());
+        }
+        return GBufferFrame._perEngineMap.get(engine)!;
+    }
 
     private _colorBufferTex: RenderTexture;
     private _compressGBufferTex: RenderTexture;

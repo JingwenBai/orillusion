@@ -1,3 +1,4 @@
+import { Engine3D } from '../../../../../Engine3D';
 import { RenderShaderPass } from "../RenderShaderPass";
 
 export type VertexPart = {
@@ -20,10 +21,33 @@ export type FragmentPart = {
 }
 
 export class ShaderUtil {
-    public static renderShaderModulePool: Map<string, GPUShaderModule>;
-    public static renderShader: Map<string, RenderShaderPass>;
+
+    // ===== STATIC PROXY =====
+
+    private static get _c(): ShaderUtil {
+        return Engine3D._current?.shaderUtil;
+    }
+
+    public static get renderShaderModulePool(): Map<string, GPUShaderModule> {
+        return ShaderUtil._c?.renderShaderModulePool;
+    }
+
+    public static get renderShader(): Map<string, RenderShaderPass> {
+        return ShaderUtil._c?.renderShader;
+    }
 
     public static init() {
+        ShaderUtil._c?.init();
+    }
+
+    // ===== INSTANCE MEMBERS =====
+
+    public renderShaderModulePool: Map<string, GPUShaderModule>;
+    public renderShader: Map<string, RenderShaderPass>;
+
+    // ===== INSTANCE METHODS =====
+
+    public init() {
         this.renderShaderModulePool = new Map<string, GPUShaderModule>();
         this.renderShader = new Map<string, RenderShaderPass>();
     }

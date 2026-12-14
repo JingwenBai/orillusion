@@ -1,4 +1,3 @@
-
 import { Engine3D } from '../../../Engine3D';
 import { ILight } from '../../../components/lights/ILight';
 import { Reflection } from '../../../components/renderer/Reflection';
@@ -57,10 +56,7 @@ export class EntityCollect {
 
     private rendererOctree: Octree;
     public static get instance() {
-        if (!this._instance) {
-            this._instance = new EntityCollect();
-        }
-        return this._instance;
+        return Engine3D._current?.entityCollect ?? (this._instance ||= new EntityCollect());
     }
 
     constructor() {
