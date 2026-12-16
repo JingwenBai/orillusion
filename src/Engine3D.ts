@@ -24,90 +24,11 @@ import { FXAAPost } from './gfx/renderJob/post/FXAAPost';
 import { PostProcessingComponent } from './components/post/PostProcessingComponent';
 import { GBufferFrame } from './gfx/renderJob/frame/GBufferFrame';
 
-/** 
- * Orillusion 3D Engine
- * 
- * -- Engine3D.setting.*
- * 
- * -- await Engine3D.init();
- * @group engine3D
- */
-export class Engine3D {
-
-    /**
-     * resource manager in engine3d
-     */
-    public static res: Res;
-
-    /**
-     * input system in engine3d
-     */
-    public static inputSystem: InputSystem;
-
-    /**
-     * more view in engine3d
-     */
-    public static views: View3D[];
-    private static _frameRateValue: number = 0;
-    private static _frameRate: number = 360;
-    private static _time: number = 0;
-    private static _beforeRender: Function;
-    private static _renderLoop: Function;
-    private static _lateRender: Function;
-    private static _requestAnimationFrameID: number = 0;
-
-    /**
-     * set engine render frameRate 24/30/60/114/120/144/240/360 fps or other
-     */
-    public static get frameRate(): number {
-        return this._frameRate;
-    }
-
-    /**
-     * get engine render frameRate 
-     */
-    public static set frameRate(value: number) {
-        this._frameRate = value;
-        this._frameRateValue = 1000 / value;
-        if (value >= 360) {
-            this._frameRateValue = 0;
-        }
-    }
-
-    /**
-     * get render window size width and height
-     */
-    public static get size(): number[] {
-        return webGPUContext.presentationSize;
-    }
-
-    /**
-     * get render window aspect
-     */
-    public static get aspect(): number {
-        return webGPUContext.aspect;
-    }
-
-    /**
-     * get render window size width 
-     */
-    public static get width(): number {
-        return webGPUContext.windowWidth;
-    }
-
-    /**
-     * get render window size height 
-     */
-    public static get height(): number {
-        return webGPUContext.windowHeight;
-    }
-
-    /**
-     * engine setting
-     */
-    public static setting: EngineSetting = {
+/** Default engine settings template */
+function createDefaultSetting(): EngineSetting {
+    return {
         doublePrecision: false,
-        
+
         occlusionQuery: {
             enable: true,
             debug: false,
@@ -267,7 +188,7 @@ export class Engine3D {
             normalBias: 0.25,
             depthSharpness: 1,
             hysteresis: 0.98,
-            lerpHysteresis: 0.01,//The smaller the value, the slower the reaction, which can counteract flickering
+            lerpHysteresis: 0.01,
             irradianceChebyshevBias: 0.01,
             rayNumber: 144,
             irradianceDistanceBias: 32,
@@ -283,7 +204,7 @@ export class Engine3D {
             type: 'HDRSKY',
             sky: null,
             skyExposure: 1.0,
-            defaultFar: 65536,//can't be too big
+            defaultFar: 65536,
             defaultNear: 1,
         },
         light: {
@@ -304,64 +225,218 @@ export class Engine3D {
             enable: true
         }
     };
+}
 
+/**
+ * Orillusion 3D Engine — instantiable, supports multiple concurrent instances.
+ *
+ * Usage (single instance / backward-compat):
+ *   await Engine3D.init({ canvasConfig: { canvas: myCanvas } });
+ *   Engine3D.startRenderView(view);
+ *
+ * Usage (multi-instance):
+ *   const eng1 = await Engine3D.create({ canvasConfig: { canvas: canvas1 } });
+ *   const eng2 = await Engine3D.create({ canvasConfig: { canvas: canvas2 } });
+ *   eng1.startRenderView(view1);
+ *   eng2.startRenderView(view2);
+ *
+ * @group engine3D
+ */
+export class Engine3D {
+
+    // ─── Static state: backward-compat facade around _defaultInstance ───
+
+    private static _defaultInstance: Engine3D | null = null;
+    private static _instanceCounter: number = 0;
+
+    /** @internal Shared one-time initialisation flags */
+    private static _sharedInitDone: boolean = false;
+
+    public static get res(): Res { return Engine3D._defaultInstance?.res; }
+    public static set res(v: Res) { if (Engine3D._defaultInstance) Engine3D._defaultInstance.res = v; }
+
+    public static get inputSystem(): InputSystem { return Engine3D._defaultInstance?.inputSystem; }
+    public static set inputSystem(v: InputSystem) { if (Engine3D._defaultInstance) Engine3D._defaultInstance.inputSystem = v; }
+
+    public static get views(): View3D[] { return Engine3D._defaultInstance?.views; }
+    public static set views(v: View3D[]) { if (Engine3D._defaultInstance) Engine3D._defaultInstance.views = v; }
+
+    public static get renderJobs(): Map<View3D, RendererJob> { return Engine3D._defaultInstance?.renderJobs; }
+    public static set renderJobs(v: Map<View3D, RendererJob>) { if (Engine3D._defaultInstance) Engine3D._defaultInstance.renderJobs = v; }
+
+    public static get setting(): EngineSetting { return Engine3D._defaultInstance?.setting; }
+    public static set setting(v: EngineSetting) { if (Engine3D._defaultInstance) Engine3D._defaultInstance.setting = v; }
+
+    public static get frameRate(): number { return Engine3D._defaultInstance?._frameRate ?? 360; }
+    public static set frameRate(value: number) { if (Engine3D._defaultInstance) Engine3D._defaultInstance.frameRate = value; }
+
+    public static get size(): number[] { return webGPUContext.presentationSize; }
+    public static get aspect(): number { return webGPUContext.aspect; }
+    public static get width(): number { return webGPUContext.windowWidth; }
+    public static get height(): number { return webGPUContext.windowHeight; }
+
+    public static getRenderJob(view: View3D): RendererJob {
+        return Engine3D._defaultInstance?.getRenderJob(view);
+    }
+
+    public static pause(): void { Engine3D._defaultInstance?.pause(); }
+    public static resume(): void { Engine3D._defaultInstance?.resume(); }
 
     /**
-     * @internal
+     * Create the default engine instance and initialise WebGPU (backward-compat entry point).
      */
-    public static renderJobs: Map<View3D, RendererJob>;
+    public static async init(descriptor: {
+        canvasConfig?: CanvasConfig;
+        beforeRender?: Function;
+        renderLoop?: Function;
+        lateRender?: Function;
+        engineSetting?: EngineSetting;
+    } = {}): Promise<void> {
+        const instance = new Engine3D();
+        Engine3D._defaultInstance = instance;
+        await instance.init(descriptor);
+    }
+
+    public static startRenderView(view: View3D): RendererJob {
+        return Engine3D._defaultInstance?.startRenderView(view);
+    }
+
+    public static startRenderViews(views: View3D[]): void {
+        Engine3D._defaultInstance?.startRenderViews(views);
+    }
+
+    // ─── Factory: create additional engine instances ───────────────────
 
     /**
-     * create webgpu 3d engine
-     * @param descriptor  {@link CanvasConfig}
-     * @returns
+     * Create and initialise an additional engine instance with its own canvas.
+     * The shared GPU device is reused from the first Engine3D.init() call.
      */
-    public static async init(descriptor: { canvasConfig?: CanvasConfig; beforeRender?: Function; renderLoop?: Function; lateRender?: Function, engineSetting?: EngineSetting } = {}) {
-        console.log('Engine Version', version);
-        if (!window.isSecureContext){
-            console.warn('WebGPU is only supported in secure contexts (HTTPS or localhost)')
+    public static async create(descriptor: {
+        canvasConfig?: CanvasConfig;
+        beforeRender?: Function;
+        renderLoop?: Function;
+        lateRender?: Function;
+        engineSetting?: EngineSetting;
+    } = {}): Promise<Engine3D> {
+        if (!Engine3D._sharedInitDone) {
+            throw new Error('Engine3D.create(): call Engine3D.init() first to initialise the shared GPU device.');
+        }
+        const instance = new Engine3D();
+        await instance.init(descriptor);
+        return instance;
+    }
+
+    // ─── Instance state ────────────────────────────────────────────────
+
+    /** Unique ID for this engine instance (used to namespace render resources) */
+    public readonly id: string;
+
+    public res: Res;
+    public inputSystem: InputSystem;
+    public views: View3D[];
+    public renderJobs: Map<View3D, RendererJob>;
+    public setting: EngineSetting;
+
+    private _frameRateValue: number = 0;
+    private _frameRate: number = 360;
+    private _time: number = 0;
+    private _beforeRender: Function;
+    private _renderLoop: Function;
+    private _lateRender: Function;
+    private _requestAnimationFrameID: number = 0;
+
+    constructor() {
+        Engine3D._instanceCounter += 1;
+        this.id = `engine_${Engine3D._instanceCounter}`;
+        this.setting = createDefaultSetting();
+    }
+
+    public get frameRate(): number { return this._frameRate; }
+    public set frameRate(value: number) {
+        this._frameRate = value;
+        this._frameRateValue = 1000 / value;
+        if (value >= 360) {
+            this._frameRateValue = 0;
+        }
+    }
+
+    // ─── Instance init ─────────────────────────────────────────────────
+
+    public async init(descriptor: {
+        canvasConfig?: CanvasConfig;
+        beforeRender?: Function;
+        renderLoop?: Function;
+        lateRender?: Function;
+        engineSetting?: EngineSetting;
+    } = {}): Promise<this> {
+        console.log('Engine Version', version, '| Instance:', this.id);
+
+        if (!window.isSecureContext) {
+            console.warn('WebGPU is only supported in secure contexts (HTTPS or localhost)');
         }
 
-        this.setting = { ...this.setting, ...descriptor.engineSetting }
+        this.setting = { ...this.setting, ...descriptor.engineSetting };
 
-        await WasmMatrix.init(Matrix4.allocCount, this.setting.doublePrecision);
+        if (!Engine3D._sharedInitDone) {
+            // First instance: initialise wasm, shader libraries, and GPU device
+            await WasmMatrix.init(Matrix4.allocCount, this.setting.doublePrecision);
+            await webGPUContext.init(descriptor.canvasConfig);
 
-        await webGPUContext.init(descriptor.canvasConfig);
+            ShaderLib.init();
+            ShaderUtil.init();
+            GlobalBindGroup.init();
+            ShadowLightsCollect.init();
 
-        //****pre compute setting****/
+            Engine3D._sharedInitDone = true;
+        } else {
+            // Additional instances: reuse shared GPU device, create new canvas
+            await webGPUContext.initCanvas(this.id, descriptor.canvasConfig);
+        }
+
+        // Activate this engine's canvas so resource init below uses the right size
+        this._activateContext();
+
+        //──── pre-compute reflection setting ────
         this.setting.reflectionSetting.width = this.setting.reflectionSetting.reflectionProbeSize * 6;
-        this.setting.reflectionSetting.height = this.setting.reflectionSetting.reflectionProbeSize * this.setting.reflectionSetting.reflectionProbeMaxCount;
+        this.setting.reflectionSetting.height =
+            this.setting.reflectionSetting.reflectionProbeSize * this.setting.reflectionSetting.reflectionProbeMaxCount;
         GBufferFrame.getGBufferFrame(
             GBufferFrame.reflections_GBuffer,
             this.setting.reflectionSetting.width,
             this.setting.reflectionSetting.height,
             false
         );
-        //****pre compute setting****/
-
-        ShaderLib.init();
-
-        ShaderUtil.init();
-
-        GlobalBindGroup.init();
+        //────────────────────────────────────────
 
         RTResourceMap.init();
 
-        ShadowLightsCollect.init();
-
         this.res = new Res();
-
         this.res.initDefault();
 
         this._beforeRender = descriptor.beforeRender;
         this._renderLoop = descriptor.renderLoop;
         this._lateRender = descriptor.lateRender;
+
         this.inputSystem = new InputSystem();
         this.inputSystem.initCanvas(webGPUContext.canvas);
-        return;
+
+        return this;
     }
 
-    private static startRenderJob(view: View3D){
+    // ─── Context activation (called before each frame render) ──────────
+
+    private _activateContext(): void {
+        const canvasId = Engine3D._sharedInitDone && this !== Engine3D._defaultInstance
+            ? this.id
+            : '__default__';
+        webGPUContext.setActiveCanvas(canvasId);
+        RTResourceMap.setPrefix(this.id);
+        GBufferFrame.setPrefix(this.id);
+    }
+
+    // ─── Render job management ─────────────────────────────────────────
+
+    private _startRenderJob(view: View3D): RendererJob {
         let renderJob = new ForwardRenderJob(view);
         this.renderJobs.set(view, renderJob);
 
@@ -376,156 +451,111 @@ export class Engine3D {
         return renderJob;
     }
 
-    /**
-     * set render view and start renderer
-     * @param view 
-     * @returns 
-     */
-    public static startRenderView(view: View3D) {
+    public startRenderView(view: View3D): RendererJob {
         this.renderJobs ||= new Map<View3D, RendererJob>();
         this.views = [view];
-        let renderJob = this.startRenderJob(view);
+        const renderJob = this._startRenderJob(view);
         this.resume();
         return renderJob;
     }
 
-
-    /**
-     * set render views and start renderer
-     * @param view 
-     * @returns 
-     */
-    public static startRenderViews(views: View3D[]) {
+    public startRenderViews(views: View3D[]): void {
         this.renderJobs ||= new Map<View3D, RendererJob>();
         this.views = views;
         for (let i = 0; i < views.length; i++) {
-            this.startRenderJob(views[i])
+            this._startRenderJob(views[i]);
         }
         this.resume();
     }
 
-    /**
-     * get view render job instance
-     * @param view 
-     * @returns 
-     */
-    public static getRenderJob(view: View3D): RendererJob {
-        return this.renderJobs.get(view);
+    public getRenderJob(view: View3D): RendererJob {
+        return this.renderJobs?.get(view);
     }
 
-    /**
-     * Pause the engine render
-     */
-    public static pause() {
+    public pause(): void {
         if (this._requestAnimationFrameID !== 0) {
             cancelAnimationFrame(this._requestAnimationFrameID);
             this._requestAnimationFrameID = 0;
         }
     }
 
-    /**
-     * Resume the engine render
-     */
-    public static resume() {
-        if(this._requestAnimationFrameID === 0)
-            this._requestAnimationFrameID = requestAnimationFrame((t) => this.render(t));
+    public resume(): void {
+        if (this._requestAnimationFrameID === 0) {
+            this._requestAnimationFrameID = requestAnimationFrame((t) => this._render(t));
+        }
     }
 
-    /**
-     * start engine render
-     * @internal
-     */
-    private static async render(time: number) {
+    // ─── Render loop ───────────────────────────────────────────────────
+
+    private async _render(time: number): Promise<void> {
         if (this._frameRateValue > 0) {
-            let delta = time - this._time;
-            if(delta < this._frameRateValue){
-                let t = performance.now()
-                await new Promise(res=>{
-                    setTimeout(()=>{
-                        time += (performance.now() - t)
-                        res(true)
-                    }, this._frameRateValue - delta)  
-                })
+            const delta = time - this._time;
+            if (delta < this._frameRateValue) {
+                const t = performance.now();
+                await new Promise(res => {
+                    setTimeout(() => {
+                        time += (performance.now() - t);
+                        res(true);
+                    }, this._frameRateValue - delta);
+                });
             }
             this._time = time;
         }
-        await this.updateFrame(time);
+        await this._updateFrame(time);
         this._requestAnimationFrameID = 0;
-        this.resume()
+        this.resume();
     }
 
-    private static async updateFrame(time: number) {
+    private async _updateFrame(time: number): Promise<void> {
+        // Activate this engine's canvas and resource namespaces
+        this._activateContext();
+
         Time.delta = time - Time.time;
         Time.time = time;
         Time.frame += 1;
         Interpolator.tick(Time.delta);
 
-        /* update all transform */
-        let views = this.views;
-        let i = 0;
-        for (i = 0; i < views.length; i++) {
+        const views = this.views;
+        // Set of views owned by this engine — used to filter the global ComponentCollect maps
+        const myViews = new Set<View3D>(views);
+
+        for (let i = 0; i < views.length; i++) {
             const view = views[i];
             view.scene.waitUpdate();
-            let [w, h] = webGPUContext.presentationSize;
+            const [w, h] = webGPUContext.presentationSize;
             view.camera.viewPort.setTo(0, 0, w, h);
         }
 
-        if (this._beforeRender) 
+        if (this._beforeRender)
             await this._beforeRender();
 
-        /****** auto start with component list *****/
-        // ComponentCollect.startComponents();
-
-        /****** auto before update with component list *****/
-        for (const iterator of ComponentCollect.componentsBeforeUpdateList) {
-            let k = iterator[0];
-            let v = iterator[1];
-            for (const iterator2 of v) {
-                let f = iterator2[0];
-                let c = iterator2[1];
-                if (f.enable) {
-                    c(k);
-                };
+        for (const [k, v] of ComponentCollect.componentsBeforeUpdateList) {
+            if (!myViews.has(k)) continue;
+            for (const [f, c] of v) {
+                if (f.enable) { c(k); }
             }
         }
 
-        let command = webGPUContext.device.createCommandEncoder();;
-        for (const iterator of ComponentCollect.componentsComputeList) {
-            let k = iterator[0];
-            let v = iterator[1];
-            for (const iterator2 of v) {
-                let f = iterator2[0];
-                let c = iterator2[1];
-                if (f.enable) {
-                    c(k, command);
-                };
+        const command = webGPUContext.device.createCommandEncoder();
+        for (const [k, v] of ComponentCollect.componentsComputeList) {
+            if (!myViews.has(k)) continue;
+            for (const [f, c] of v) {
+                if (f.enable) { c(k, command); }
             }
         }
-
         webGPUContext.device.queue.submit([command.finish()]);
 
-        /****** auto update with component list *****/
-        for (const iterator of ComponentCollect.componentsUpdateList) {
-            let k = iterator[0];
-            let v = iterator[1];
-            for (const iterator2 of v) {
-                let f = iterator2[0];
-                let c = iterator2[1];
-                if (f.enable) {
-                    c(k);
-                };
+        for (const [k, v] of ComponentCollect.componentsUpdateList) {
+            if (!myViews.has(k)) continue;
+            for (const [f, c] of v) {
+                if (f.enable) { c(k); }
             }
         }
 
-        for (const iterator of ComponentCollect.graphicComponent) {
-            let k = iterator[0];
-            let v = iterator[1];
-            for (const iterator2 of v) {
-                let f = iterator2[0];
-                let c = iterator2[1];
-                if (k && f.enable) {
-                    c(k);
-                };
+        for (const [k, v] of ComponentCollect.graphicComponent) {
+            if (!k || !myViews.has(k)) continue;
+            for (const [f, c] of v) {
+                if (f.enable) { c(k); }
             }
         }
 
@@ -534,31 +564,22 @@ export class Engine3D {
         }
 
         WasmMatrix.updateAllContinueTransform(0, Matrix4.useCount, 16);
-        /****** auto update global matrix share buffer write to gpu *****/
-        let globalMatrixBindGroup = GlobalBindGroup.modelMatrixBindGroup;
+        const globalMatrixBindGroup = GlobalBindGroup.modelMatrixBindGroup;
         globalMatrixBindGroup.writeBuffer(Matrix4.useCount * 16);
 
         this.renderJobs.forEach((v, k) => {
-            if (!v.renderState) {
-                v.start();
-            }
+            if (!v.renderState) { v.start(); }
             v.renderFrame();
         });
 
-        /****** auto late update with component list *****/
-        for (const iterator of ComponentCollect.componentsLateUpdateList) {
-            let k = iterator[0];
-            let v = iterator[1];
-            for (const iterator2 of v) {
-                let f = iterator2[0];
-                let c = iterator2[1];
-                if (f.enable) {
-                    c(k);
-                };
+        for (const [k, v] of ComponentCollect.componentsLateUpdateList) {
+            if (!myViews.has(k)) continue;
+            for (const [f, c] of v) {
+                if (f.enable) { c(k); }
             }
         }
 
-        if (this._lateRender) 
+        if (this._lateRender)
             await this._lateRender();
     }
 }

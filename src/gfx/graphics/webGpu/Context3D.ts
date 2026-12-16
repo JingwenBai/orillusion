@@ -4,114 +4,128 @@ import { CResizeEvent } from '../../../event/CResizeEvent';
 import { CanvasConfig } from './CanvasConfig';
 
 /**
+ * Per-canvas state entry
+ * @internal
+ */
+interface CanvasEntry {
+    canvas: HTMLCanvasElement;
+    context: GPUCanvasContext;
+    windowWidth: number;
+    windowHeight: number;
+    presentationSize: number[];
+    aspect: number;
+    pixelRatio: number;
+    canvasConfig: CanvasConfig | undefined;
+}
+
+/**
  * @internal
  */
 export class Context3D extends CEventDispatcher {
 
     public adapter: GPUAdapter;
     public device: GPUDevice;
-    public context: GPUCanvasContext;
-    public aspect: number;
-    public presentationSize: number[] = [0, 0];
     public presentationFormat: GPUTextureFormat;
-    public canvas: HTMLCanvasElement;
-    public windowWidth: number;
-    public windowHeight: number;
-    public canvasConfig: CanvasConfig;
-    private _pixelRatio: number = 1.0;
+
+    private _canvases: Map<string, CanvasEntry> = new Map();
+    private _activeEntry: CanvasEntry | null = null;
     private _resizeEvent: CEvent;
 
-    public get pixelRatio() {
-        return this._pixelRatio;
+    public get pixelRatio(): number {
+        return this._activeEntry?.pixelRatio ?? 1.0;
+    }
+
+    public get canvas(): HTMLCanvasElement {
+        return this._activeEntry!.canvas;
+    }
+
+    public get context(): GPUCanvasContext {
+        return this._activeEntry!.context;
+    }
+
+    public get aspect(): number {
+        return this._activeEntry?.aspect ?? 1;
+    }
+
+    public get presentationSize(): number[] {
+        return this._activeEntry?.presentationSize ?? [0, 0];
+    }
+
+    public get windowWidth(): number {
+        return this._activeEntry?.windowWidth ?? 0;
+    }
+
+    public get windowHeight(): number {
+        return this._activeEntry?.windowHeight ?? 0;
+    }
+
+    public get canvasConfig(): CanvasConfig | undefined {
+        return this._activeEntry?.canvasConfig;
     }
 
     /**
-     * Configure canvas by CanvasConfig
+     * Set the active canvas by ID; subsequent property reads and updateSize() will use this canvas.
+     */
+    public setActiveCanvas(id: string): void {
+        const entry = this._canvases.get(id);
+        if (entry) {
+            this._activeEntry = entry;
+        } else {
+            console.warn(`Context3D.setActiveCanvas: canvas '${id}' not found`);
+        }
+    }
+
+    /**
+     * Configure canvas by CanvasConfig. Initializes the shared GPU adapter/device on first call.
      * @param canvasConfig
      * @returns
      */
     async init(canvasConfig?: CanvasConfig): Promise<boolean> {
-        this.canvasConfig = canvasConfig;
+        const DEFAULT_ID = '__default__';
 
-        if (canvasConfig && canvasConfig.canvas) {
-            this.canvas = canvasConfig.canvas;
-            if (this.canvas === null) {
-                throw new Error('no Canvas')
-            }
-
-            // check if external canvas has initial with and height style
-            // TODO: any way to check external css style?
-            if(!this.canvas.style.width)
-                this.canvas.style.width = this.canvas.width + 'px';
-            if(!this.canvas.style.height)
-                this.canvas.style.height = this.canvas.height + 'px';
-        } else {
-            this.canvas = document.createElement('canvas');
-            // this.canvas.style.position = 'fixed';
-            this.canvas.style.position = `absolute`;
-            this.canvas.style.top = '0px';
-            this.canvas.style.left = '0px';
-            this.canvas.style.width = '100%';
-            this.canvas.style.height = '100%';
-            this.canvas.style.zIndex = canvasConfig?.zIndex ? canvasConfig.zIndex.toString() : '0';
-            document.body.appendChild(this.canvas);
-        }
-
-        // set canvas bg
-        if (canvasConfig && canvasConfig.backgroundImage) {
-            this.canvas.style.background = `url(${canvasConfig.backgroundImage})`;
-            this.canvas.style['background-size'] = 'cover';
-            this.canvas.style['background-position'] = 'center';
-        } else {
-            this.canvas.style.background = 'transparent';
-        }
-
-        // prevent touch scroll
-        this.canvas.style['touch-action'] = 'none';
-        this.canvas.style['object-fit'] = 'cover';
+        const canvas = this._setupCanvas(canvasConfig);
 
         // check webgpu support
         if (navigator.gpu === undefined) {
             throw new Error('Your browser does not support WebGPU!');
         }
 
-        // request adapter
-        this.adapter = await navigator.gpu.requestAdapter({
-            powerPreference: 'high-performance',
-            // powerPreference: 'low-power',
-        });
+        // Request adapter and device only once
+        if (!this.adapter) {
+            this.adapter = await navigator.gpu.requestAdapter({
+                powerPreference: 'high-performance',
+            });
 
-        if (this.adapter == null) {
-            throw new Error('Your browser does not support WebGPU!');
-        }
-
-        // request device
-        this.device = await this.adapter.requestDevice({
-            requiredFeatures: [
-                "bgra8unorm-storage",
-                "depth-clip-control",
-                "depth32float-stencil8",
-                "indirect-first-instance",
-                "rg11b10ufloat-renderable",
-            ],
-            requiredLimits: {
-                minUniformBufferOffsetAlignment: 256,
-                maxStorageBufferBindingSize: this.adapter.limits.maxStorageBufferBindingSize
+            if (this.adapter == null) {
+                throw new Error('Your browser does not support WebGPU!');
             }
-        });
 
-        if (this.device == null) {
-            throw new Error('Your browser does not support WebGPU!');
+            this.device = await this.adapter.requestDevice({
+                requiredFeatures: [
+                    "bgra8unorm-storage",
+                    "depth-clip-control",
+                    "depth32float-stencil8",
+                    "indirect-first-instance",
+                    "rg11b10ufloat-renderable",
+                ],
+                requiredLimits: {
+                    minUniformBufferOffsetAlignment: 256,
+                    maxStorageBufferBindingSize: this.adapter.limits.maxStorageBufferBindingSize
+                }
+            });
+
+            if (this.device == null) {
+                throw new Error('Your browser does not support WebGPU!');
+            }
+
+            this.device.label = 'device';
+            this.presentationFormat = navigator.gpu.getPreferredCanvasFormat();
         }
 
-        this._pixelRatio = this.canvasConfig?.devicePixelRatio || window.devicePixelRatio || 1;
-        this._pixelRatio = Math.min(this._pixelRatio, 2.0);
+        const pixelRatio = Math.min(canvasConfig?.devicePixelRatio || window.devicePixelRatio || 1, 2.0);
 
-        // configure webgpu context
-        this.device.label = 'device';
-        this.presentationFormat = navigator.gpu.getPreferredCanvasFormat();
-        this.context = this.canvas.getContext('webgpu');
-        this.context.configure({
+        const gpuContext = canvas.getContext('webgpu');
+        gpuContext.configure({
             device: this.device,
             format: this.presentationFormat,
             usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
@@ -119,30 +133,155 @@ export class Context3D extends CEventDispatcher {
             colorSpace: `srgb`
         });
 
-        this._resizeEvent = new CResizeEvent(CResizeEvent.RESIZE, { width: this.windowWidth, height: this.windowHeight })
-        const resizeObserver = new ResizeObserver(() => {
-            this.updateSize()
-            Texture.destroyTexture()
-        });
+        const entry: CanvasEntry = {
+            canvas,
+            context: gpuContext,
+            windowWidth: 0,
+            windowHeight: 0,
+            presentationSize: [0, 0],
+            aspect: 1,
+            pixelRatio,
+            canvasConfig,
+        };
 
-        resizeObserver.observe(this.canvas);
-        this.updateSize();
+        this._canvases.set(DEFAULT_ID, entry);
+        this._activeEntry = entry;
+
+        this._resizeEvent = new CResizeEvent(CResizeEvent.RESIZE, { width: 0, height: 0 });
+
+        const resizeObserver = new ResizeObserver(() => {
+            this._updateEntrySize(entry);
+            Texture.destroyTexture();
+        });
+        resizeObserver.observe(canvas);
+        this._updateEntrySize(entry);
+
         return true;
     }
 
-    public updateSize() {
-        let w = Math.floor(this.canvas.clientWidth * this.pixelRatio);
-        let h = Math.floor(this.canvas.clientHeight * this.pixelRatio);
-        if (w != this.windowWidth || h != this.windowHeight) {
-            this.canvas.width = this.windowWidth = w;
-            this.canvas.height = this.windowHeight = h;
-            this.presentationSize[0] = this.windowWidth;
-            this.presentationSize[1] = this.windowHeight;
-            this.aspect = this.windowWidth / this.windowHeight;
+    /**
+     * Initialize an additional canvas for a new engine instance.
+     * The shared GPU adapter/device must already exist (call Engine3D.init first,
+     * or use Engine3D.create() which handles ordering automatically).
+     */
+    async initCanvas(id: string, canvasConfig?: CanvasConfig): Promise<boolean> {
+        if (!this.device) {
+            throw new Error('Context3D: shared GPU device not initialized. Call init() first.');
+        }
+        if (this._canvases.has(id)) {
+            console.warn(`Context3D.initCanvas: canvas '${id}' already registered`);
+            this.setActiveCanvas(id);
+            return true;
+        }
 
-            this._resizeEvent.data.width = this.windowWidth;
-            this._resizeEvent.data.height = this.windowHeight;
-            this.dispatchEvent(this._resizeEvent);
+        const canvas = this._setupCanvas(canvasConfig);
+        const pixelRatio = Math.min(canvasConfig?.devicePixelRatio || window.devicePixelRatio || 1, 2.0);
+
+        const gpuContext = canvas.getContext('webgpu');
+        gpuContext.configure({
+            device: this.device,
+            format: this.presentationFormat,
+            usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+            alphaMode: 'premultiplied',
+            colorSpace: `srgb`
+        });
+
+        const entry: CanvasEntry = {
+            canvas,
+            context: gpuContext,
+            windowWidth: 0,
+            windowHeight: 0,
+            presentationSize: [0, 0],
+            aspect: 1,
+            pixelRatio,
+            canvasConfig,
+        };
+
+        this._canvases.set(id, entry);
+        this._activeEntry = entry;
+
+        const resizeObserver = new ResizeObserver(() => {
+            this._updateEntrySize(entry);
+            Texture.destroyTexture();
+        });
+        resizeObserver.observe(canvas);
+        this._updateEntrySize(entry);
+
+        return true;
+    }
+
+    /**
+     * Remove a registered canvas (and release its GPU context).
+     */
+    public removeCanvas(id: string): void {
+        const entry = this._canvases.get(id);
+        if (entry) {
+            entry.context.unconfigure();
+            this._canvases.delete(id);
+            if (this._activeEntry === entry) {
+                // Fall back to first remaining canvas
+                const first = this._canvases.values().next().value;
+                this._activeEntry = first ?? null;
+            }
+        }
+    }
+
+    private _setupCanvas(canvasConfig?: CanvasConfig): HTMLCanvasElement {
+        let canvas: HTMLCanvasElement;
+        if (canvasConfig && canvasConfig.canvas) {
+            canvas = canvasConfig.canvas;
+            if (canvas === null) {
+                throw new Error('no Canvas');
+            }
+            if (!canvas.style.width)
+                canvas.style.width = canvas.width + 'px';
+            if (!canvas.style.height)
+                canvas.style.height = canvas.height + 'px';
+        } else {
+            canvas = document.createElement('canvas');
+            canvas.style.position = `absolute`;
+            canvas.style.top = '0px';
+            canvas.style.left = '0px';
+            canvas.style.width = '100%';
+            canvas.style.height = '100%';
+            canvas.style.zIndex = canvasConfig?.zIndex ? canvasConfig.zIndex.toString() : '0';
+            document.body.appendChild(canvas);
+        }
+
+        if (canvasConfig && canvasConfig.backgroundImage) {
+            canvas.style.background = `url(${canvasConfig.backgroundImage})`;
+            canvas.style['background-size'] = 'cover';
+            canvas.style['background-position'] = 'center';
+        } else {
+            canvas.style.background = 'transparent';
+        }
+
+        canvas.style['touch-action'] = 'none';
+        canvas.style['object-fit'] = 'cover';
+        return canvas;
+    }
+
+    private _updateEntrySize(entry: CanvasEntry): void {
+        const w = Math.floor(entry.canvas.clientWidth * entry.pixelRatio);
+        const h = Math.floor(entry.canvas.clientHeight * entry.pixelRatio);
+        if (w !== entry.windowWidth || h !== entry.windowHeight) {
+            entry.canvas.width = entry.windowWidth = w;
+            entry.canvas.height = entry.windowHeight = h;
+            entry.presentationSize[0] = w;
+            entry.presentationSize[1] = h;
+            entry.aspect = w / h;
+
+            if (this._resizeEvent) {
+                this._resizeEvent.data.width = w;
+                this._resizeEvent.data.height = h;
+                this.dispatchEvent(this._resizeEvent);
+            }
+        }
+    }
+
+    public updateSize() {
+        if (this._activeEntry) {
+            this._updateEntrySize(this._activeEntry);
         }
     }
 }
