@@ -96,3 +96,13 @@ describe('Engine3D multi-instance architecture', () => {
         Engine3D.current = null;
     });
 });
+
+describe('Engine3D per-instance clock', () => {
+    test('each engine owns an independent clock', () => {
+        const a: any = new Engine3D();
+        const b: any = new Engine3D();
+        expect(a._clock).not.toBe(b._clock);
+        a._clock.frame = 5;
+        expect(b._clock.frame).toBe(0);
+    });
+});

@@ -325,6 +325,7 @@ export class Engine3D {
     private static _wasmInitPromise: Promise<void> | null = null;
     private static _sharedResourcesInitialized: boolean = false;
     private static _instanceCount: number = 0;
+    private static _lastInterpolatorTime: number = -1;
 
     // =====================================================================
     //  Instance fields
@@ -382,6 +383,7 @@ export class Engine3D {
     private _frameRateValue: number = 0;
     private _frameRate: number = 360;
     private _time: number = 0;
+    private _clock = { time: 0, frame: 0, delta: 0 };
     private _beforeRender: Function;
     private _renderLoop: Function;
     private _lateRender: Function;
@@ -654,10 +656,23 @@ export class Engine3D {
         this._syncWebGPUContext();
         GPUContext.setData(this._gpuContextData);
 
+        // Per-engine clock: restore this engine's own time state into the shared
+        // `Time` facade so that each instance sees an independent delta/frame.
+        Time.time = this._clock.time;
+        Time.frame = this._clock.frame;
         Time.delta = time - Time.time;
         Time.time = time;
         Time.frame += 1;
-        Interpolator.tick(Time.delta);
+        this._clock.time = Time.time;
+        this._clock.frame = Time.frame;
+        this._clock.delta = Time.delta;
+
+        // Interpolators are global tweens: advance them once per distinct frame
+        // timestamp, otherwise N engines would run them N times faster.
+        if (time > Engine3D._lastInterpolatorTime) {
+            Interpolator.tick(Engine3D._lastInterpolatorTime < 0 ? Time.delta : time - Engine3D._lastInterpolatorTime);
+            Engine3D._lastInterpolatorTime = time;
+        }
 
         let views = this.views;
         let i = 0;
