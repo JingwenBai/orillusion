@@ -2,6 +2,7 @@ import { CEvent, Texture } from '../../..';
 import { CEventDispatcher } from '../../../event/CEventDispatcher';
 import { CResizeEvent } from '../../../event/CResizeEvent';
 import { CanvasConfig } from './CanvasConfig';
+import { EngineContext } from '../../../core/EngineContext';
 
 /**
  * @internal
@@ -150,4 +151,24 @@ export class Context3D extends CEventDispatcher {
 /**
  * @internal
  */
-export let webGPUContext = new Context3D();
+EngineContext.gpuFactory = () => new Context3D();
+
+/**
+ * Legacy handle of the GPU context. It forwards every access to the Context3D of
+ * the current {@link EngineContext}, so several engine instances can coexist.
+ * @internal
+ */
+export let webGPUContext: Context3D = new Proxy({} as Context3D, {
+    get(_t, key) {
+        const gpu: any = EngineContext.current.gpu;
+        const v = gpu[key];
+        return typeof v === 'function' ? v.bind(gpu) : v;
+    },
+    set(_t, key, value) {
+        (EngineContext.current.gpu as any)[key] = value;
+        return true;
+    },
+    has(_t, key) {
+        return key in EngineContext.current.gpu;
+    },
+});
