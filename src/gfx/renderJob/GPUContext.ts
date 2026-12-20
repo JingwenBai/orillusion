@@ -7,21 +7,46 @@ import { Texture } from "../graphics/webGpu/core/texture/Texture";
 import { ComputeShader } from "../graphics/webGpu/shader/ComputeShader";
 import { RenderShaderPass } from "../graphics/webGpu/shader/RenderShaderPass";
 import { RendererPassState } from "./passRenderer/state/RendererPassState";
+import { EngineContext } from '../../EngineContext';
+
+/** per-engine state of GPUContext @internal */
+class GPUContextState {
+    lastGeometry: GeometryBase;
+    lastPipeline: GPURenderPipeline;
+    lastShader: RenderShaderPass;
+    drawCount: number = 0;
+    renderPassCount: number = 0;
+    geometryCount: number = 0;
+    pipelineCount: number = 0;
+    matrixCount: number = 0;
+    lastRenderPassState: RendererPassState;
+    LastCommand: GPUCommandEncoder;
+}
 
 /**
  * WebGPU api use context
  */
 export class GPUContext {
-    public static lastGeometry: GeometryBase;
-    public static lastPipeline: GPURenderPipeline;
-    public static lastShader: RenderShaderPass;
-    public static drawCount: number = 0;
-    public static renderPassCount: number = 0;
-    public static geometryCount: number = 0;
-    public static pipelineCount: number = 0;
-    public static matrixCount: number = 0;
-    public static lastRenderPassState: RendererPassState;
-    public static LastCommand: GPUCommandEncoder;
+    static get lastGeometry(): GeometryBase { return EngineContext.state(GPUContextState).lastGeometry; }
+    static set lastGeometry(v: GeometryBase) { EngineContext.state(GPUContextState).lastGeometry = v; }
+    static get lastPipeline(): GPURenderPipeline { return EngineContext.state(GPUContextState).lastPipeline; }
+    static set lastPipeline(v: GPURenderPipeline) { EngineContext.state(GPUContextState).lastPipeline = v; }
+    static get lastShader(): RenderShaderPass { return EngineContext.state(GPUContextState).lastShader; }
+    static set lastShader(v: RenderShaderPass) { EngineContext.state(GPUContextState).lastShader = v; }
+    static get drawCount(): number { return EngineContext.state(GPUContextState).drawCount; }
+    static set drawCount(v: number) { EngineContext.state(GPUContextState).drawCount = v; }
+    static get renderPassCount(): number { return EngineContext.state(GPUContextState).renderPassCount; }
+    static set renderPassCount(v: number) { EngineContext.state(GPUContextState).renderPassCount = v; }
+    static get geometryCount(): number { return EngineContext.state(GPUContextState).geometryCount; }
+    static set geometryCount(v: number) { EngineContext.state(GPUContextState).geometryCount = v; }
+    static get pipelineCount(): number { return EngineContext.state(GPUContextState).pipelineCount; }
+    static set pipelineCount(v: number) { EngineContext.state(GPUContextState).pipelineCount = v; }
+    static get matrixCount(): number { return EngineContext.state(GPUContextState).matrixCount; }
+    static set matrixCount(v: number) { EngineContext.state(GPUContextState).matrixCount = v; }
+    static get lastRenderPassState(): RendererPassState { return EngineContext.state(GPUContextState).lastRenderPassState; }
+    static set lastRenderPassState(v: RendererPassState) { EngineContext.state(GPUContextState).lastRenderPassState = v; }
+    static get LastCommand(): GPUCommandEncoder { return EngineContext.state(GPUContextState).LastCommand; }
+    static set LastCommand(v: GPUCommandEncoder) { EngineContext.state(GPUContextState).LastCommand = v; }
 
     /**
      * renderPipeline before render need bind pipeline

@@ -1,6 +1,7 @@
 import { CEvent, Texture } from '../../..';
 import { CEventDispatcher } from '../../../event/CEventDispatcher';
 import { CResizeEvent } from '../../../event/CResizeEvent';
+import { EngineContext } from '../../../EngineContext';
 import { CanvasConfig } from './CanvasConfig';
 
 /**
@@ -150,4 +151,14 @@ export class Context3D extends CEventDispatcher {
 /**
  * @internal
  */
-export let webGPUContext = new Context3D();
+export const webGPUContext: Context3D = new Proxy({} as Context3D, {
+    get(_t, key) {
+        const gpu: any = EngineContext.current.gpu;
+        const v = gpu[key];
+        return typeof v === 'function' ? v.bind(gpu) : v;
+    },
+    set(_t, key, value) {
+        (EngineContext.current.gpu as any)[key] = value;
+        return true;
+    }
+});

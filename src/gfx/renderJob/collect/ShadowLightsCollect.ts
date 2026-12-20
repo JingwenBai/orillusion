@@ -5,18 +5,33 @@ import { View3D } from '../../../core/View3D';
 import { CameraUtil } from '../../../util/CameraUtil';
 import { GlobalBindGroup } from '../../graphics/webGpu/core/bindGroups/GlobalBindGroup';
 import { GlobalUniformGroup } from '../../graphics/webGpu/core/bindGroups/GlobalUniformGroup';
+import { EngineContext } from '../../../EngineContext';
+
+/** per-engine state of ShadowLightsCollect @internal */
+class ShadowLightsState {
+    maxNumDirectionShadow: number = 8;
+    maxNumPointShadow: number = 8;
+    directionLightList: Map<Scene3D, ILight[]>;
+    pointLightList: Map<Scene3D, ILight[]>;
+    shadowLights: Map<Scene3D, Float32Array>;
+}
 /**
  * @internal
  * @group Lights
  */
 export class ShadowLightsCollect {
+    static get maxNumDirectionShadow(): number { return EngineContext.state(ShadowLightsState).maxNumDirectionShadow; }
+    static set maxNumDirectionShadow(v: number) { EngineContext.state(ShadowLightsState).maxNumDirectionShadow = v; }
+    static get maxNumPointShadow(): number { return EngineContext.state(ShadowLightsState).maxNumPointShadow; }
+    static set maxNumPointShadow(v: number) { EngineContext.state(ShadowLightsState).maxNumPointShadow = v; }
+    static get directionLightList(): Map<Scene3D, ILight[]> { return EngineContext.state(ShadowLightsState).directionLightList; }
+    static set directionLightList(v: Map<Scene3D, ILight[]>) { EngineContext.state(ShadowLightsState).directionLightList = v; }
+    static get pointLightList(): Map<Scene3D, ILight[]> { return EngineContext.state(ShadowLightsState).pointLightList; }
+    static set pointLightList(v: Map<Scene3D, ILight[]>) { EngineContext.state(ShadowLightsState).pointLightList = v; }
+    static get shadowLights(): Map<Scene3D, Float32Array> { return EngineContext.state(ShadowLightsState).shadowLights; }
+    static set shadowLights(v: Map<Scene3D, Float32Array>) { EngineContext.state(ShadowLightsState).shadowLights = v; }
 
-    public static maxNumDirectionShadow = 8;
-    public static maxNumPointShadow = 8;
 
-    public static directionLightList: Map<Scene3D, ILight[]>;
-    public static pointLightList: Map<Scene3D, ILight[]>;
-    public static shadowLights: Map<Scene3D, Float32Array>;
 
     public static init() {
         this.directionLightList = new Map<Scene3D, ILight[]>();

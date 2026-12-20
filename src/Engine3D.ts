@@ -23,6 +23,228 @@ import { Matrix4 } from './math/Matrix4';
 import { FXAAPost } from './gfx/renderJob/post/FXAAPost';
 import { PostProcessingComponent } from './components/post/PostProcessingComponent';
 import { GBufferFrame } from './gfx/renderJob/frame/GBufferFrame';
+import { EngineContext } from './EngineContext';
+
+/**
+ * per-engine state of Engine3D
+ * @internal
+ */
+class EngineState {
+    res: Res;
+    inputSystem: InputSystem;
+    views: View3D[];
+    renderJobs: Map<View3D, RendererJob>;
+    _frameRateValue: number = 0;
+    _frameRate: number = 360;
+    _time: number = 0;
+    _beforeRender: Function;
+    _renderLoop: Function;
+    _lateRender: Function;
+    _requestAnimationFrameID: number = 0;
+    setting: EngineSetting = createDefaultSetting();
+}
+
+function createDefaultSetting(): EngineSetting {
+    return {
+    doublePrecision: false,
+    
+    occlusionQuery: {
+        enable: true,
+        debug: false,
+    },
+    pick: {
+        enable: true,
+        mode: `bound`,
+        detail: `mesh`,
+    },
+    render: {
+        debug: false,
+        renderPassState: 4,
+        renderState_left: 5,
+        renderState_right: 5,
+        renderState_split: 0.5,
+        quadScale: 1,
+        hdrExposure: 1.5,
+        debugQuad: -1,
+        maxPointLight: 1000,
+        maxDirectLight: 4,
+        maxSportLight: 1000,
+        drawOpMin: 0,
+        drawOpMax: Number.MAX_SAFE_INTEGER,
+        drawTrMin: 0,
+        drawTrMax: Number.MAX_SAFE_INTEGER,
+        zPrePass: false,
+        useLogDepth: false,
+        useCompressGBuffer: false,
+        gi: false,
+        postProcessing: {
+            bloom: {
+                downSampleStep: 3,
+                downSampleBlurSize: 9,
+                downSampleBlurSigma: 1.0,
+                upSampleBlurSize: 9,
+                upSampleBlurSigma: 1.0,
+                luminanceThreshole: 1.0,
+                bloomIntensity: 1.0,
+                hdr: 1.0
+            },
+            globalFog: {
+                debug: false,
+                enable: false,
+                fogType: 0.0,
+                fogHeightScale: 0.1,
+                start: 400,
+                end: 10,
+                density: 0.02,
+                ins: 0.5,
+                skyFactor: 0.5,
+                skyRoughness: 0.4,
+                overrideSkyFactor: 0.8,
+                fogColor: new Color(96 / 255, 117 / 255, 133 / 255, 1),
+                falloff: 0.7,
+                rayLength: 200.0,
+                scatteringExponent: 2.7,
+                dirHeightLine: 10.0,
+            },
+            godRay: {
+                blendColor: true,
+                rayMarchCount: 16,
+                scatteringExponent: 5,
+                intensity: 0.5
+            },
+            ssao: {
+                enable: false,
+                radius: 0.15,
+                bias: -0.1,
+                aoPower: 2.0,
+                debug: true,
+            },
+            outline: {
+                enable: false,
+                strength: 1,
+                groupCount: 4,
+                outlinePixel: 2,
+                fadeOutlinePixel: 4,
+                textureScale: 1,
+                useAddMode: false,
+                debug: true,
+            },
+            taa: {
+                enable: false,
+                jitterSeedCount: 8,
+                blendFactor: 0.1,
+                sharpFactor: 0.6,
+                sharpPreBlurFactor: 0.5,
+                temporalJitterScale: 0.13,
+                debug: true,
+            },
+            gtao: {
+                enable: false,
+                darkFactor: 1.0,
+                maxDistance: 5.0,
+                maxPixel: 50.0,
+                rayMarchSegment: 6,
+                multiBounce: false,
+                usePosFloat32: true,
+                blendColor: true,
+                debug: true,
+            },
+            ssr: {
+                enable: false,
+                pixelRatio: 1,
+                fadeEdgeRatio: 0.2,
+                rayMarchRatio: 0.5,
+                fadeDistanceMin: 600,
+                fadeDistanceMax: 2000,
+                roughnessThreshold: 0.5,
+                powDotRN: 0.2,
+                mixThreshold: 0.1,
+                debug: true,
+            },
+            fxaa: {
+                enable: false,
+            },
+            depthOfView: {
+                enable: false,
+                iterationCount: 3,
+                pixelOffset: 1.0,
+                near: 150,
+                far: 300,
+            },
+        },
+    },
+    shadow: {
+        enable: true,
+        type: 'HARD',
+        pointShadowBias: 0.0005,
+        shadowSize: 2048,
+        pointShadowSize: 1024,
+        shadowSoft: 0.005,
+        shadowBound: 100,
+        shadowBias: 0.05,
+        needUpdate: true,
+        autoUpdate: true,
+        updateFrameRate: 2,
+        csmMargin: 0.1,
+        csmScatteringExp: 0.7,
+        csmAreaScale: 0.4,
+        debug: false,
+    },
+    gi: {
+        enable: false,
+        offsetX: 0,
+        offsetY: 0,
+        offsetZ: 0,
+        probeSpace: 64,
+        probeXCount: 4,
+        probeYCount: 2,
+        probeZCount: 4,
+        probeSize: 32,
+        probeSourceTextureSize: 2048,
+        octRTMaxSize: 2048,
+        octRTSideSize: 16,
+        maxDistance: 64 * 1.73,
+        normalBias: 0.25,
+        depthSharpness: 1,
+        hysteresis: 0.98,
+        lerpHysteresis: 0.01,//The smaller the value, the slower the reaction, which can counteract flickering
+        irradianceChebyshevBias: 0.01,
+        rayNumber: 144,
+        irradianceDistanceBias: 32,
+        indirectIntensity: 1.0,
+        ddgiGamma: 2.2,
+        bounceIntensity: 0.025,
+        probeRoughness: 1,
+        realTimeGI: false,
+        debug: false,
+        autoRenderProbe: false,
+    },
+    sky: {
+        type: 'HDRSKY',
+        sky: null,
+        skyExposure: 1.0,
+        defaultFar: 65536,//can't be too big
+        defaultNear: 1,
+    },
+    light: {
+        maxLight: 4096,
+    },
+    material: {
+        materialChannelDebug: false,
+        materialDebug: false
+    },
+    loader: {
+        numConcurrent: 20,
+    },
+    reflectionSetting: {
+        reflectionProbeMaxCount: 8,
+        reflectionProbeSize: 256,
+        width: 256 * 6,
+        height: 8 * 256,
+        enable: true
+    }
+};
+}
 
 /** 
  * Orillusion 3D Engine
@@ -37,24 +259,34 @@ export class Engine3D {
     /**
      * resource manager in engine3d
      */
-    public static res: Res;
+    public static get res(): Res { return EngineContext.state(EngineState).res; }
+    public static set res(v: Res) { EngineContext.state(EngineState).res = v; }
 
     /**
      * input system in engine3d
      */
-    public static inputSystem: InputSystem;
+    public static get inputSystem(): InputSystem { return EngineContext.state(EngineState).inputSystem; }
+    public static set inputSystem(v: InputSystem) { EngineContext.state(EngineState).inputSystem = v; }
 
     /**
      * more view in engine3d
      */
-    public static views: View3D[];
-    private static _frameRateValue: number = 0;
-    private static _frameRate: number = 360;
-    private static _time: number = 0;
-    private static _beforeRender: Function;
-    private static _renderLoop: Function;
-    private static _lateRender: Function;
-    private static _requestAnimationFrameID: number = 0;
+    public static get views(): View3D[] { return EngineContext.state(EngineState).views; }
+    public static set views(v: View3D[]) { EngineContext.state(EngineState).views = v; }
+    private static get _frameRateValue(): number { return EngineContext.state(EngineState)._frameRateValue; }
+    private static set _frameRateValue(v: number) { EngineContext.state(EngineState)._frameRateValue = v; }
+    private static get _frameRate(): number { return EngineContext.state(EngineState)._frameRate; }
+    private static set _frameRate(v: number) { EngineContext.state(EngineState)._frameRate = v; }
+    private static get _time(): number { return EngineContext.state(EngineState)._time; }
+    private static set _time(v: number) { EngineContext.state(EngineState)._time = v; }
+    private static get _beforeRender(): Function { return EngineContext.state(EngineState)._beforeRender; }
+    private static set _beforeRender(v: Function) { EngineContext.state(EngineState)._beforeRender = v; }
+    private static get _renderLoop(): Function { return EngineContext.state(EngineState)._renderLoop; }
+    private static set _renderLoop(v: Function) { EngineContext.state(EngineState)._renderLoop = v; }
+    private static get _lateRender(): Function { return EngineContext.state(EngineState)._lateRender; }
+    private static set _lateRender(v: Function) { EngineContext.state(EngineState)._lateRender = v; }
+    private static get _requestAnimationFrameID(): number { return EngineContext.state(EngineState)._requestAnimationFrameID; }
+    private static set _requestAnimationFrameID(v: number) { EngineContext.state(EngineState)._requestAnimationFrameID = v; }
 
     /**
      * set engine render frameRate 24/30/60/114/120/144/240/360 fps or other
@@ -105,211 +337,15 @@ export class Engine3D {
     /**
      * engine setting
      */
-    public static setting: EngineSetting = {
-        doublePrecision: false,
-        
-        occlusionQuery: {
-            enable: true,
-            debug: false,
-        },
-        pick: {
-            enable: true,
-            mode: `bound`,
-            detail: `mesh`,
-        },
-        render: {
-            debug: false,
-            renderPassState: 4,
-            renderState_left: 5,
-            renderState_right: 5,
-            renderState_split: 0.5,
-            quadScale: 1,
-            hdrExposure: 1.5,
-            debugQuad: -1,
-            maxPointLight: 1000,
-            maxDirectLight: 4,
-            maxSportLight: 1000,
-            drawOpMin: 0,
-            drawOpMax: Number.MAX_SAFE_INTEGER,
-            drawTrMin: 0,
-            drawTrMax: Number.MAX_SAFE_INTEGER,
-            zPrePass: false,
-            useLogDepth: false,
-            useCompressGBuffer: false,
-            gi: false,
-            postProcessing: {
-                bloom: {
-                    downSampleStep: 3,
-                    downSampleBlurSize: 9,
-                    downSampleBlurSigma: 1.0,
-                    upSampleBlurSize: 9,
-                    upSampleBlurSigma: 1.0,
-                    luminanceThreshole: 1.0,
-                    bloomIntensity: 1.0,
-                    hdr: 1.0
-                },
-                globalFog: {
-                    debug: false,
-                    enable: false,
-                    fogType: 0.0,
-                    fogHeightScale: 0.1,
-                    start: 400,
-                    end: 10,
-                    density: 0.02,
-                    ins: 0.5,
-                    skyFactor: 0.5,
-                    skyRoughness: 0.4,
-                    overrideSkyFactor: 0.8,
-                    fogColor: new Color(96 / 255, 117 / 255, 133 / 255, 1),
-                    falloff: 0.7,
-                    rayLength: 200.0,
-                    scatteringExponent: 2.7,
-                    dirHeightLine: 10.0,
-                },
-                godRay: {
-                    blendColor: true,
-                    rayMarchCount: 16,
-                    scatteringExponent: 5,
-                    intensity: 0.5
-                },
-                ssao: {
-                    enable: false,
-                    radius: 0.15,
-                    bias: -0.1,
-                    aoPower: 2.0,
-                    debug: true,
-                },
-                outline: {
-                    enable: false,
-                    strength: 1,
-                    groupCount: 4,
-                    outlinePixel: 2,
-                    fadeOutlinePixel: 4,
-                    textureScale: 1,
-                    useAddMode: false,
-                    debug: true,
-                },
-                taa: {
-                    enable: false,
-                    jitterSeedCount: 8,
-                    blendFactor: 0.1,
-                    sharpFactor: 0.6,
-                    sharpPreBlurFactor: 0.5,
-                    temporalJitterScale: 0.13,
-                    debug: true,
-                },
-                gtao: {
-                    enable: false,
-                    darkFactor: 1.0,
-                    maxDistance: 5.0,
-                    maxPixel: 50.0,
-                    rayMarchSegment: 6,
-                    multiBounce: false,
-                    usePosFloat32: true,
-                    blendColor: true,
-                    debug: true,
-                },
-                ssr: {
-                    enable: false,
-                    pixelRatio: 1,
-                    fadeEdgeRatio: 0.2,
-                    rayMarchRatio: 0.5,
-                    fadeDistanceMin: 600,
-                    fadeDistanceMax: 2000,
-                    roughnessThreshold: 0.5,
-                    powDotRN: 0.2,
-                    mixThreshold: 0.1,
-                    debug: true,
-                },
-                fxaa: {
-                    enable: false,
-                },
-                depthOfView: {
-                    enable: false,
-                    iterationCount: 3,
-                    pixelOffset: 1.0,
-                    near: 150,
-                    far: 300,
-                },
-            },
-        },
-        shadow: {
-            enable: true,
-            type: 'HARD',
-            pointShadowBias: 0.0005,
-            shadowSize: 2048,
-            pointShadowSize: 1024,
-            shadowSoft: 0.005,
-            shadowBound: 100,
-            shadowBias: 0.05,
-            needUpdate: true,
-            autoUpdate: true,
-            updateFrameRate: 2,
-            csmMargin: 0.1,
-            csmScatteringExp: 0.7,
-            csmAreaScale: 0.4,
-            debug: false,
-        },
-        gi: {
-            enable: false,
-            offsetX: 0,
-            offsetY: 0,
-            offsetZ: 0,
-            probeSpace: 64,
-            probeXCount: 4,
-            probeYCount: 2,
-            probeZCount: 4,
-            probeSize: 32,
-            probeSourceTextureSize: 2048,
-            octRTMaxSize: 2048,
-            octRTSideSize: 16,
-            maxDistance: 64 * 1.73,
-            normalBias: 0.25,
-            depthSharpness: 1,
-            hysteresis: 0.98,
-            lerpHysteresis: 0.01,//The smaller the value, the slower the reaction, which can counteract flickering
-            irradianceChebyshevBias: 0.01,
-            rayNumber: 144,
-            irradianceDistanceBias: 32,
-            indirectIntensity: 1.0,
-            ddgiGamma: 2.2,
-            bounceIntensity: 0.025,
-            probeRoughness: 1,
-            realTimeGI: false,
-            debug: false,
-            autoRenderProbe: false,
-        },
-        sky: {
-            type: 'HDRSKY',
-            sky: null,
-            skyExposure: 1.0,
-            defaultFar: 65536,//can't be too big
-            defaultNear: 1,
-        },
-        light: {
-            maxLight: 4096,
-        },
-        material: {
-            materialChannelDebug: false,
-            materialDebug: false
-        },
-        loader: {
-            numConcurrent: 20,
-        },
-        reflectionSetting: {
-            reflectionProbeMaxCount: 8,
-            reflectionProbeSize: 256,
-            width: 256 * 6,
-            height: 8 * 256,
-            enable: true
-        }
-    };
+    public static get setting(): EngineSetting { return EngineContext.state(EngineState).setting; }
+    public static set setting(v: EngineSetting) { EngineContext.state(EngineState).setting = v; }
 
 
     /**
      * @internal
      */
-    public static renderJobs: Map<View3D, RendererJob>;
+    public static get renderJobs(): Map<View3D, RendererJob> { return EngineContext.state(EngineState).renderJobs; }
+    public static set renderJobs(v: Map<View3D, RendererJob>) { EngineContext.state(EngineState).renderJobs = v; }
 
     /**
      * create webgpu 3d engine
@@ -317,6 +353,7 @@ export class Engine3D {
      * @returns
      */
     public static async init(descriptor: { canvasConfig?: CanvasConfig; beforeRender?: Function; renderLoop?: Function; lateRender?: Function, engineSetting?: EngineSetting } = {}) {
+        const ctx = EngineContext.current;
         console.log('Engine Version', version);
         if (!window.isSecureContext){
             console.warn('WebGPU is only supported in secure contexts (HTTPS or localhost)')
@@ -325,8 +362,10 @@ export class Engine3D {
         this.setting = { ...this.setting, ...descriptor.engineSetting }
 
         await WasmMatrix.init(Matrix4.allocCount, this.setting.doublePrecision);
+        ctx.enter(); // another engine may have become current while awaiting
 
         await webGPUContext.init(descriptor.canvasConfig);
+        ctx.enter();
 
         //****pre compute setting****/
         this.setting.reflectionSetting.width = this.setting.reflectionSetting.reflectionProbeSize * 6;
@@ -381,6 +420,41 @@ export class Engine3D {
      * @param view 
      * @returns 
      */
+    /**
+     * Create an additional, fully isolated engine instance (own canvas, GPUDevice, resources, settings, render loop).
+     * The new instance becomes the current one; switch with {@link Engine3D.makeCurrent} or run code in it with {@link Engine3D.runIn}.
+     * @param descriptor same as {@link Engine3D.init}
+     * @returns the new engine context
+     */
+    public static async create(descriptor: Parameters<typeof Engine3D.init>[0] = {}): Promise<EngineContext> {
+        const ctx = EngineContext.create();
+        ctx.enter();
+        await Engine3D.init(descriptor);
+        ctx.enter();
+        return ctx;
+    }
+
+    /** the engine instance static APIs currently operate on */
+    public static get current(): EngineContext {
+        return EngineContext.current;
+    }
+
+    /** make `ctx` the engine instance static APIs operate on */
+    public static makeCurrent(ctx: EngineContext) {
+        ctx.enter();
+    }
+
+    /** run `fn` with `ctx` as the current engine, then restore the previous one */
+    public static runIn<R>(ctx: EngineContext, fn: () => R): R {
+        return EngineContext.run(ctx, fn);
+    }
+
+    /** destroy an engine instance: stop its render loop and release its state */
+    public static destroy(ctx: EngineContext = EngineContext.current) {
+        EngineContext.run(ctx, () => Engine3D.pause());
+        ctx.dispose();
+    }
+
     public static startRenderView(view: View3D) {
         this.renderJobs ||= new Map<View3D, RendererJob>();
         this.views = [view];
@@ -428,7 +502,10 @@ export class Engine3D {
      */
     public static resume() {
         if(this._requestAnimationFrameID === 0)
-            this._requestAnimationFrameID = requestAnimationFrame((t) => this.render(t));
+        {
+            const ctx = EngineContext.current;
+            this._requestAnimationFrameID = requestAnimationFrame((t) => EngineContext.run(ctx, () => this.render(t)));
+        }
     }
 
     /**
@@ -436,6 +513,7 @@ export class Engine3D {
      * @internal
      */
     private static async render(time: number) {
+        const ctx = EngineContext.current;
         if (this._frameRateValue > 0) {
             let delta = time - this._time;
             if(delta < this._frameRateValue){
@@ -447,14 +525,18 @@ export class Engine3D {
                     }, this._frameRateValue - delta)  
                 })
             }
+            ctx.enter();
             this._time = time;
         }
+        ctx.enter();
         await this.updateFrame(time);
+        ctx.enter();
         this._requestAnimationFrameID = 0;
         this.resume()
     }
 
     private static async updateFrame(time: number) {
+        const ctx = EngineContext.current;
         Time.delta = time - Time.time;
         Time.time = time;
         Time.frame += 1;
@@ -471,7 +553,7 @@ export class Engine3D {
         }
 
         if (this._beforeRender) 
-            await this._beforeRender();
+            { await this._beforeRender(); ctx.enter(); }
 
         /****** auto start with component list *****/
         // ComponentCollect.startComponents();
@@ -530,7 +612,7 @@ export class Engine3D {
         }
 
         if (this._renderLoop) {
-            await this._renderLoop();
+            { await this._renderLoop(); ctx.enter(); }
         }
 
         WasmMatrix.updateAllContinueTransform(0, Matrix4.useCount, 16);
@@ -559,6 +641,6 @@ export class Engine3D {
         }
 
         if (this._lateRender) 
-            await this._lateRender();
+            { await this._lateRender(); ctx.enter(); }
     }
 }

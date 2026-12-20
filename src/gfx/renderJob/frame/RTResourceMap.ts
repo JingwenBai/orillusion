@@ -4,14 +4,23 @@ import { GPUContext } from '../GPUContext';
 import { RTFrame } from './RTFrame';
 import { RTResourceConfig } from '../config/RTResourceConfig';
 import { RenderTexture } from '../../../textures/RenderTexture';
+import { EngineContext } from '../../../EngineContext';
+
+/** per-engine state of RTResourceMap @internal */
+class RTResourceMapState {
+    rtTextureMap: Map<string, RenderTexture>;
+    rtViewQuad: Map<string, ViewQuad>;
+}
 /**
  * @internal
  * @group Post
  */
 export class RTResourceMap {
+    static get rtTextureMap(): Map<string, RenderTexture> { return EngineContext.state(RTResourceMapState).rtTextureMap; }
+    static set rtTextureMap(v: Map<string, RenderTexture>) { EngineContext.state(RTResourceMapState).rtTextureMap = v; }
+    static get rtViewQuad(): Map<string, ViewQuad> { return EngineContext.state(RTResourceMapState).rtViewQuad; }
+    static set rtViewQuad(v: Map<string, ViewQuad>) { EngineContext.state(RTResourceMapState).rtViewQuad = v; }
 
-    public static rtTextureMap: Map<string, RenderTexture>;
-    public static rtViewQuad: Map<string, ViewQuad>;
 
     public static init() {
         this.rtTextureMap = new Map<string, RenderTexture>();

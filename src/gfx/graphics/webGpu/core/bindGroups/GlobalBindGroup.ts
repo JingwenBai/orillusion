@@ -4,6 +4,15 @@ import { GlobalUniformGroup } from "./GlobalUniformGroup";
 import { LightEntries } from "./groups/LightEntries";
 import { ReflectionEntries } from "./groups/ReflectionEntries";
 import { MatrixBindGroup } from "./MatrixBindGroup";
+import { EngineContext } from '../../../../../EngineContext';
+
+/** per-engine state of GlobalBindGroup @internal */
+class GlobalBindGroupState {
+    _cameraBindGroups: Map<Camera3D, GlobalUniformGroup>;
+    _lightEntriesMap: Map<Scene3D, LightEntries>;
+    _reflectionEntriesMap: Map<Scene3D, ReflectionEntries>;
+    modelMatrixBindGroup: MatrixBindGroup;
+}
 
 /**
  * @internal
@@ -11,10 +20,14 @@ import { MatrixBindGroup } from "./MatrixBindGroup";
  * @group GFX
  */
 export class GlobalBindGroup {
-    private static _cameraBindGroups: Map<Camera3D, GlobalUniformGroup>;
-    private static _lightEntriesMap: Map<Scene3D, LightEntries>;
-    private static _reflectionEntriesMap: Map<Scene3D, ReflectionEntries>;
-    public static modelMatrixBindGroup: MatrixBindGroup;
+    private static get _cameraBindGroups(): Map<Camera3D, GlobalUniformGroup> { return EngineContext.state(GlobalBindGroupState)._cameraBindGroups; }
+    private static set _cameraBindGroups(v: Map<Camera3D, GlobalUniformGroup>) { EngineContext.state(GlobalBindGroupState)._cameraBindGroups = v; }
+    private static get _lightEntriesMap(): Map<Scene3D, LightEntries> { return EngineContext.state(GlobalBindGroupState)._lightEntriesMap; }
+    private static set _lightEntriesMap(v: Map<Scene3D, LightEntries>) { EngineContext.state(GlobalBindGroupState)._lightEntriesMap = v; }
+    private static get _reflectionEntriesMap(): Map<Scene3D, ReflectionEntries> { return EngineContext.state(GlobalBindGroupState)._reflectionEntriesMap; }
+    private static set _reflectionEntriesMap(v: Map<Scene3D, ReflectionEntries>) { EngineContext.state(GlobalBindGroupState)._reflectionEntriesMap = v; }
+    static get modelMatrixBindGroup(): MatrixBindGroup { return EngineContext.state(GlobalBindGroupState).modelMatrixBindGroup; }
+    static set modelMatrixBindGroup(v: MatrixBindGroup) { EngineContext.state(GlobalBindGroupState).modelMatrixBindGroup = v; }
 
     public static init() {
         this.modelMatrixBindGroup = new MatrixBindGroup();
