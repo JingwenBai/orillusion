@@ -1,3 +1,4 @@
+import { EngineRegistry } from "../../util/EngineRegistry";
 import { BoundingBox } from '../../core/bound/BoundingBox';
 import { EntityCollect } from '../../gfx/renderJob/collect/EntityCollect';
 import { Color } from '../../math/Color';
@@ -125,7 +126,7 @@ export class LightBase extends ComponentBase implements ILight {
     public set iesProfiles(iesProfiles: IESProfiles) {
         this._iesProfiles = iesProfiles;
         this.lightData.iesIndex = iesProfiles.index;
-        IESProfiles.use = true;
+        IESProfiles.getState(EngineRegistry.getByScene(this.transform?.scene3D)).use = true;
         this.onChange();
     }
 

@@ -17,9 +17,6 @@ export class View3D extends CEventListener {
     public pickFire: PickFire;
     public guiPick: GUIPick;
     public readonly canvasList: GUICanvas[];
-    /** The Engine3D instance that owns this view. Set by Engine3D.startRenderView. */
-    public engine: any;
-
     /**
      * The Engine3D instance that owns this view.
      * Set by Engine3D.startRenderView / startRenderViews.
