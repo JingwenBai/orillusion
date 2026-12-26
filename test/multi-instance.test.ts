@@ -5,6 +5,7 @@
 import { Engine3D } from '../src/Engine3D';
 import { EngineRegistry } from '../src/util/EngineRegistry';
 import { ComponentCollect } from '../src/gfx/renderJob/collect/ComponentCollect';
+import { ShadowLightsCollect } from '../src/gfx/renderJob/collect/ShadowLightsCollect';
 
 describe('Engine3D multi-instance architecture', () => {
 
@@ -104,5 +105,19 @@ describe('Engine3D per-instance clock', () => {
         expect(a._clock).not.toBe(b._clock);
         a._clock.frame = 5;
         expect(b._clock.frame).toBe(0);
+    });
+});
+
+describe('shared scene-keyed maps are cleaned per scene', () => {
+    test('ShadowLightsCollect.clearForScene only removes the given scene', () => {
+        ShadowLightsCollect.init();
+        const s1: any = {}, s2: any = {};
+        ShadowLightsCollect.directionLightList.set(s1, []);
+        ShadowLightsCollect.directionLightList.set(s2, []);
+        ShadowLightsCollect.shadowLights.set(s1, new Float32Array(16));
+        ShadowLightsCollect.clearForScene(s1);
+        expect(ShadowLightsCollect.directionLightList.has(s1)).toBe(false);
+        expect(ShadowLightsCollect.shadowLights.has(s1)).toBe(false);
+        expect(ShadowLightsCollect.directionLightList.has(s2)).toBe(true);
     });
 });

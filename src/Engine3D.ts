@@ -18,6 +18,7 @@ import { ShaderLib } from './assets/shader/ShaderLib';
 import { ShaderUtil } from './gfx/graphics/webGpu/shader/util/ShaderUtil';
 import { ComponentCollect } from './gfx/renderJob/collect/ComponentCollect';
 import { ShadowLightsCollect } from './gfx/renderJob/collect/ShadowLightsCollect';
+import { GILighting } from './components/lights/GILighting';
 import { WasmMatrix } from './components/matrix/WasmMatrix';
 import { Matrix4 } from './math/Matrix4';
 import { FXAAPost } from './gfx/renderJob/post/FXAAPost';
@@ -615,6 +616,18 @@ export class Engine3D {
             this._context.destroy();
             this._context = null;
         }
+
+        // Release scene/camera keyed entries from the process-wide shared maps.
+        this.views?.forEach(view => {
+            const scene = view.scene;
+            if (scene) {
+                GlobalBindGroup.clearForScene(scene);
+                ShadowLightsCollect.clearForScene(scene);
+                GILighting.removeScene(scene);
+            }
+            if (view.camera) GlobalBindGroup.clearForCamera(view.camera);
+            EngineRegistry.unregister(view);
+        });
 
         this.renderJobs?.clear();
         this.renderJobs = null;

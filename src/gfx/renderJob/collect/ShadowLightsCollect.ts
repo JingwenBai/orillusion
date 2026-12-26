@@ -1,5 +1,6 @@
 import { ILight } from '../../../components/lights/ILight';
 import { LightType } from '../../../components/lights/LightData';
+import { Camera3D } from '../../../core/Camera3D';
 import { Scene3D } from '../../../core/Scene3D';
 import { View3D } from '../../../core/View3D';
 import { CameraUtil } from '../../../util/CameraUtil';
@@ -24,6 +25,15 @@ export class ShadowLightsCollect {
         this.directionLightList = new Map<Scene3D, ILight[]>();
         this.pointLightList = new Map<Scene3D, ILight[]>();
         this.shadowLights = new Map<Scene3D, Float32Array>();
+    }
+
+    /**
+     * Drop all per-scene shadow-light state (used when an engine is destroyed).
+     */
+    public static clearForScene(scene: Scene3D) {
+        this.directionLightList?.delete(scene);
+        this.pointLightList?.delete(scene);
+        this.shadowLights?.delete(scene);
     }
 
     public static createBuffer(view: View3D) {
@@ -193,7 +203,12 @@ export class ShadowLightsCollect {
         }
 
         let cameraGroup = GlobalBindGroup.getAllCameraGroup();
-        cameraGroup.forEach((group: GlobalUniformGroup) => {
+        cameraGroup.forEach((group: GlobalUniformGroup, camera: Camera3D) => {
+            // Camera groups are shared by every Engine3D instance: only touch the
+            // groups of cameras that live in this view's scene, otherwise another
+            // engine's shadow-light indices get overwritten.
+            const camScene = camera.transform?.scene3D;
+            if (camScene && camScene !== view.scene) return;
             group.dirShadowStart = nDirShadowStart;
             group.dirShadowEnd = nDirShadowEnd;
             group.pointShadowStart = nPointShadowStart;

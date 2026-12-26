@@ -82,6 +82,19 @@ export class GlobalBindGroup {
         return this._reflectionEntriesMap.get(scene);
     }
 
+    /**
+     * Release the bind groups cached for a scene and every camera in it
+     * (used when an engine is destroyed so shared maps don't leak).
+     */
+    public static clearForScene(scene: Scene3D) {
+        this._lightEntriesMap?.delete(scene);
+        this._reflectionEntriesMap?.delete(scene);
+        this._cameraBindGroups?.forEach((_, camera) => {
+            if (camera.transform?.scene3D === scene) this._cameraBindGroups.delete(camera);
+        });
+    }
 
-
+    public static clearForCamera(camera: Camera3D) {
+        this._cameraBindGroups?.delete(camera);
+    }
 }
