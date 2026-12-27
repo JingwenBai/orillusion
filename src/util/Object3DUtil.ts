@@ -10,28 +10,48 @@ import { Texture } from '../gfx/graphics/webGpu/core/texture/Texture';
 import { Vector3 } from '../math/Vector3';
 import { BlendMode } from '../materials/BlendMode';
 import { Material } from '../materials/Material';
+import { EngineRegistry } from './EngineRegistry';
+
+type Object3DUtilHeap = {
+    boxGeo?: BoxGeometry;
+    planeGeo?: PlaneGeometry;
+    sphere?: SphereGeometry;
+    material?: LitMaterial;
+    materialMap?: Map<Texture, LitMaterial>;
+};
 
 export class Object3DUtil {
-    private static boxGeo: BoxGeometry;
-    private static planeGeo: PlaneGeometry;
-    private static sphere: SphereGeometry;
-    private static material: LitMaterial;
+    /**
+     * Shared geometries / materials own GPU resources bound to a single engine's device,
+     * so they are cached per engine instance instead of per process.
+     */
+    private static _heaps = new WeakMap<object, Object3DUtilHeap>();
+    private static _defaultHeap: Object3DUtilHeap = {};
 
-    private static materialMap: Map<Texture, LitMaterial>;
+    private static get heap(): Object3DUtilHeap {
+        const engine = EngineRegistry.active;
+        if (!engine) return this._defaultHeap;
+        let heap = this._heaps.get(engine);
+        if (!heap) {
+            heap = {};
+            this._heaps.set(engine, heap);
+        }
+        return heap;
+    }
+
+    private static get boxGeo() { return this.heap.boxGeo; }
+    private static get planeGeo() { return this.heap.planeGeo; }
+    private static get sphere() { return this.heap.sphere; }
+    private static get material() { return this.heap.material; }
+    private static get materialMap() { return this.heap.materialMap; }
 
     private static initHeap() {
-        if (!this.boxGeo)
-            this.boxGeo = new BoxGeometry();
-        if (!this.planeGeo)
-            this.planeGeo = new PlaneGeometry(1, 1, 1, 1, Vector3.UP);
-        if (!this.sphere)
-            this.sphere = new SphereGeometry(1, 35, 35);
-        if (!this.material) {
-            this.material = new LitMaterial();
-        }
-        if (!this.materialMap) {
-            this.materialMap = new Map<Texture, LitMaterial>();
-        }
+        const heap = this.heap;
+        heap.boxGeo ||= new BoxGeometry();
+        heap.planeGeo ||= new PlaneGeometry(1, 1, 1, 1, Vector3.UP);
+        heap.sphere ||= new SphereGeometry(1, 35, 35);
+        heap.material ||= new LitMaterial();
+        heap.materialMap ||= new Map<Texture, LitMaterial>();
     }
 
     public static get CubeMesh() {
@@ -55,6 +75,7 @@ export class Object3DUtil {
     }
 
     public static GetMaterial(tex: Texture) {
+        this.initHeap();
         let mat = this.materialMap.get(tex);
         if (!mat) {
             mat = new LitMaterial();
