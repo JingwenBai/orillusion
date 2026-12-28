@@ -151,3 +151,12 @@ export class Context3D extends CEventDispatcher {
  * @internal
  */
 export let webGPUContext = new Context3D();
+
+/**
+ * Switch the GPU context used by the whole engine (live ES binding).
+ * Called when an engine instance is activated.
+ * @internal
+ */
+export function setWebGPUContext(context: Context3D) {
+    webGPUContext = context;
+}
