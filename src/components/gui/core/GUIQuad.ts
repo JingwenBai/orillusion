@@ -31,16 +31,30 @@ export class GUIQuad {
     private _offsetX: number = 0;
     private _offsetY: number = 0;
     protected _sprite: GUISprite = Engine3D.res.defaultGUISprite;
+    /** the engine instance that owns this quad (pool key) */
+    private _owner: Engine3D = Engine3D.current;
     private _color: Color = new Color(1, 1, 1, 1);
     private _imageType: ImageType = ImageType.Simple;
     public dirtyAttributes: GUIQuadAttrEnum = GUIQuadAttrEnum.MAX;
 
     public cacheTextureId: number = -1;
-    private static textPool: PoolNode<GUIQuad>;
+    private static _quadPools: WeakMap<Engine3D, PoolNode<GUIQuad>> = new WeakMap();
+
+    /**
+     * Quad pool of an engine instance (defaults to the current engine).
+     * Each engine owns its pool so quads, and the sprites they reference, are never shared across engines.
+     */
+    static getQuadPool(engine: Engine3D = Engine3D.current): PoolNode<GUIQuad> {
+        let pool = GUIQuad._quadPools.get(engine);
+        if (!pool) {
+            pool = new PoolNode<GUIQuad>();
+            GUIQuad._quadPools.set(engine, pool);
+        }
+        return pool;
+    }
 
     static get quadPool(): PoolNode<GUIQuad> {
-        this.textPool ||= new PoolNode<GUIQuad>();
-        return this.textPool;
+        return GUIQuad.getQuadPool();
     }
 
     static recycleQuad(quad: GUIQuad): void {
@@ -50,11 +64,13 @@ export class GUIQuad {
         quad.y = 0;
         quad.z = -1;
         quad.cacheTextureId = -1;
-        GUIQuad.quadPool.pushBack(quad);
+        GUIQuad.getQuadPool(quad._owner).pushBack(quad);
     }
 
     static spawnQuad(): GUIQuad {
-        let quad = GUIQuad.quadPool.getOne(GUIQuad);
+        const engine = Engine3D.current;
+        let quad = GUIQuad.getQuadPool(engine).getOne(GUIQuad);
+        quad._owner = engine;
         return quad;
     }
 
