@@ -1,4 +1,5 @@
 import { CanvasConfig } from './gfx/graphics/webGpu/CanvasConfig';
+import { EngineContext } from './EngineContext';
 import { Color } from './math/Color';
 import { EngineSetting } from './setting/EngineSetting';
 import { Time } from './util/Time';
@@ -37,40 +38,36 @@ export class Engine3D {
     /**
      * resource manager in engine3d
      */
-    public static res: Res;
+    public static get res(): Res { return EngineContext.current.res; }
+    public static set res(v: Res) { EngineContext.current.res = v; }
 
     /**
      * input system in engine3d
      */
-    public static inputSystem: InputSystem;
+    public static get inputSystem(): InputSystem { return EngineContext.current.inputSystem; }
+    public static set inputSystem(v: InputSystem) { EngineContext.current.inputSystem = v; }
 
     /**
      * more view in engine3d
      */
-    public static views: View3D[];
-    private static _frameRateValue: number = 0;
-    private static _frameRate: number = 360;
-    private static _time: number = 0;
-    private static _beforeRender: Function;
-    private static _renderLoop: Function;
-    private static _lateRender: Function;
-    private static _requestAnimationFrameID: number = 0;
+    public static get views(): View3D[] { return EngineContext.current.views; }
+    public static set views(v: View3D[]) { EngineContext.current.views = v; }
 
     /**
      * set engine render frameRate 24/30/60/114/120/144/240/360 fps or other
      */
     public static get frameRate(): number {
-        return this._frameRate;
+        return EngineContext.current.frameRate;
     }
 
     /**
      * get engine render frameRate 
      */
     public static set frameRate(value: number) {
-        this._frameRate = value;
-        this._frameRateValue = 1000 / value;
+        EngineContext.current.frameRate = value;
+        EngineContext.current.frameRateValue = 1000 / value;
         if (value >= 360) {
-            this._frameRateValue = 0;
+            EngineContext.current.frameRateValue = 0;
         }
     }
 
@@ -105,7 +102,19 @@ export class Engine3D {
     /**
      * engine setting
      */
-    public static setting: EngineSetting = {
+    public static get setting(): EngineSetting {
+        return (EngineContext.current.setting ||= Engine3D.createDefaultSetting());
+    }
+
+    public static set setting(value: EngineSetting) {
+        EngineContext.current.setting = value;
+    }
+
+    /**
+     * create a fresh default engine setting (one per engine instance)
+     */
+    public static createDefaultSetting(): EngineSetting {
+        return {
         doublePrecision: false,
         
         occlusionQuery: {
@@ -304,12 +313,29 @@ export class Engine3D {
             enable: true
         }
     };
+    }
 
 
     /**
      * @internal
      */
-    public static renderJobs: Map<View3D, RendererJob>;
+    public static get renderJobs(): Map<View3D, RendererJob> { return EngineContext.current.renderJobs; }
+    public static set renderJobs(v: Map<View3D, RendererJob>) { EngineContext.current.renderJobs = v; }
+
+    /**
+     * create a new, independent engine instance context (multi-instance, phase 1).
+     * Call `ctx.activate()` before `Engine3D.init()` / scene creation for that instance.
+     */
+    public static createContext(): EngineContext {
+        return new EngineContext();
+    }
+
+    /**
+     * the engine instance static APIs currently forward to
+     */
+    public static get context(): EngineContext {
+        return EngineContext.current;
+    }
 
     /**
      * create webgpu 3d engine
@@ -353,9 +379,9 @@ export class Engine3D {
 
         this.res.initDefault();
 
-        this._beforeRender = descriptor.beforeRender;
-        this._renderLoop = descriptor.renderLoop;
-        this._lateRender = descriptor.lateRender;
+        EngineContext.current.beforeRender = descriptor.beforeRender;
+        EngineContext.current.renderLoop = descriptor.renderLoop;
+        EngineContext.current.lateRender = descriptor.lateRender;
         this.inputSystem = new InputSystem();
         this.inputSystem.initCanvas(webGPUContext.canvas);
         return;
@@ -417,9 +443,9 @@ export class Engine3D {
      * Pause the engine render
      */
     public static pause() {
-        if (this._requestAnimationFrameID !== 0) {
-            cancelAnimationFrame(this._requestAnimationFrameID);
-            this._requestAnimationFrameID = 0;
+        if (EngineContext.current.rafId !== 0) {
+            cancelAnimationFrame(EngineContext.current.rafId);
+            EngineContext.current.rafId = 0;
         }
     }
 
@@ -427,34 +453,39 @@ export class Engine3D {
      * Resume the engine render
      */
     public static resume() {
-        if(this._requestAnimationFrameID === 0)
-            this._requestAnimationFrameID = requestAnimationFrame((t) => this.render(t));
+        const ctx = EngineContext.current;
+        if (ctx.rafId === 0)
+            ctx.rafId = requestAnimationFrame((t) => this.render(ctx, t));
     }
 
     /**
      * start engine render
      * @internal
      */
-    private static async render(time: number) {
-        if (this._frameRateValue > 0) {
-            let delta = time - this._time;
-            if(delta < this._frameRateValue){
+    private static async render(ctx: EngineContext, time: number) {
+        // each instance owns its loop: re-select it, and again after every await (other instances may run meanwhile)
+        ctx.activate();
+        if (EngineContext.current.frameRateValue > 0) {
+            let delta = time - EngineContext.current.lastTime;
+            if(delta < EngineContext.current.frameRateValue){
                 let t = performance.now()
                 await new Promise(res=>{
                     setTimeout(()=>{
                         time += (performance.now() - t)
                         res(true)
-                    }, this._frameRateValue - delta)  
+                    }, EngineContext.current.frameRateValue - delta)  
                 })
+                ctx.activate();
             }
-            this._time = time;
+            EngineContext.current.lastTime = time;
         }
-        await this.updateFrame(time);
-        this._requestAnimationFrameID = 0;
+        await this.updateFrame(ctx, time);
+        ctx.rafId = 0;
+        ctx.activate();
         this.resume()
     }
 
-    private static async updateFrame(time: number) {
+    private static async updateFrame(ctx: EngineContext, time: number) {
         Time.delta = time - Time.time;
         Time.time = time;
         Time.frame += 1;
@@ -470,8 +501,9 @@ export class Engine3D {
             view.camera.viewPort.setTo(0, 0, w, h);
         }
 
-        if (this._beforeRender) 
-            await this._beforeRender();
+        if (EngineContext.current.beforeRender) 
+            await EngineContext.current.beforeRender();
+            ctx.activate();
 
         /****** auto start with component list *****/
         // ComponentCollect.startComponents();
@@ -529,8 +561,9 @@ export class Engine3D {
             }
         }
 
-        if (this._renderLoop) {
-            await this._renderLoop();
+        if (EngineContext.current.renderLoop) {
+            await EngineContext.current.renderLoop();
+            ctx.activate();
         }
 
         WasmMatrix.updateAllContinueTransform(0, Matrix4.useCount, 16);
@@ -558,7 +591,8 @@ export class Engine3D {
             }
         }
 
-        if (this._lateRender) 
-            await this._lateRender();
+        if (EngineContext.current.lateRender) 
+            await EngineContext.current.lateRender();
+            ctx.activate();
     }
 }
