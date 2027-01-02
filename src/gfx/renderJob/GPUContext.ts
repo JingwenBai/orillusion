@@ -7,6 +7,7 @@ import { Texture } from "../graphics/webGpu/core/texture/Texture";
 import { ComputeShader } from "../graphics/webGpu/shader/ComputeShader";
 import { RenderShaderPass } from "../graphics/webGpu/shader/RenderShaderPass";
 import { RendererPassState } from "./passRenderer/state/RendererPassState";
+import { scopeStatics } from "../../core/EngineContext";
 
 /**
  * WebGPU api use context
@@ -247,3 +248,16 @@ export class GPUContext {
         );
     }
 }
+
+scopeStatics(GPUContext, {
+    lastGeometry: () => null,
+    lastPipeline: () => null,
+    lastShader: () => null,
+    drawCount: () => 0,
+    renderPassCount: () => 0,
+    geometryCount: () => 0,
+    pipelineCount: () => 0,
+    matrixCount: () => 0,
+    lastRenderPassState: () => null,
+    LastCommand: () => null
+});

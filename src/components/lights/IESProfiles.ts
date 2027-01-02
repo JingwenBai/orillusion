@@ -3,6 +3,7 @@ import { Texture } from "../../gfx/graphics/webGpu/core/texture/Texture";
 import { GPUAddressMode } from "../../gfx/graphics/webGpu/WebGPUConst";
 import { BitmapTexture2D } from "../../textures/BitmapTexture2D";
 import { BitmapTexture2DArray } from "../../textures/BitmapTexture2DArray";
+import { scopeStatics } from "../../core/EngineContext";
 
 export class IESProfiles {
     public static use: boolean = false;
@@ -44,3 +45,9 @@ export class IESProfiles {
         this.iesTexture = new BitmapTexture2DArray(width, height, count);
     }
 }
+
+scopeStatics(IESProfiles, {
+    use: () => false,
+    iesTexture: () => undefined,
+    ies_list: () => []
+});

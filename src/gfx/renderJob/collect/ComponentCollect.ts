@@ -2,6 +2,7 @@ import { ColliderComponent } from "../../../components/ColliderComponent";
 import { IComponent } from "../../../components/IComponent";
 import { View3D } from "../../../core/View3D";
 import { Object3D } from "../../../core/entities/Object3D";
+import { scopeStatics } from "../../../core/EngineContext";
 
 export class ComponentCollect {
 
@@ -191,3 +192,14 @@ export class ComponentCollect {
         }
     }
 }
+
+scopeStatics(ComponentCollect, {
+    componentsUpdateList: () => new Map(),
+    componentsLateUpdateList: () => new Map(),
+    componentsBeforeUpdateList: () => new Map(),
+    componentsComputeList: () => new Map(),
+    componentsEnablePickerList: () => new Map(),
+    graphicComponent: () => new Map(),
+    waitStartComponent: () => new Map(),
+    _init: () => true
+});

@@ -1,9 +1,10 @@
-import { GeometryBase, Scene3D, BitmapTexture2DArray, Object3D, Ctor } from "@orillusion/core";
+import { GeometryBase, Scene3D, BitmapTexture2DArray, Object3D, Ctor, scopeStatics } from "@orillusion/core";
 import { Graphic3DMeshRenderer } from "./Graphic3DMeshRenderer";
 import { Graphic3DRibbonRenderer } from "./Graphic3DRibbonRenderer";
 import { Graphic3DFaceRenderer } from "./Graphic3DFaceRenderer";
 import { DynamicFaceRenderer } from "./DynamicFaceRenderer";
 import { DynamicDrawStruct } from "./DynamicDrawStruct";
+
 
 export class Graphic3DMesh {
     public static meshMap: Map<GeometryBase, Graphic3DMeshRenderer> = new Map<GeometryBase, Graphic3DMeshRenderer>();
@@ -60,3 +61,11 @@ export class Graphic3DMesh {
         }
     }
 }
+
+scopeStatics(Graphic3DMesh, {
+    meshMap: () => new Map(),
+    meshDrawGroup: () => new Map(),
+    ribbonMap: () => new Map(),
+    nodeMap: () => new Map(),
+    faceMap: () => new Map()
+});

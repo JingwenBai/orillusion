@@ -1,4 +1,6 @@
 export * from "./Engine3D"
+export * from "./core/EngineContext"
+export * from "./Engine3DInstance"
 export * from "./assets/Fonts"
 export * from "./assets/Res"
 export * from "./assets/shader/ShaderLib"

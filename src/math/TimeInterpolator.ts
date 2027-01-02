@@ -1,3 +1,4 @@
+import { scopeStatics } from "../core/EngineContext";
 ﻿/**
  * Time Interpolator interface
  * @internal
@@ -524,3 +525,7 @@ export class Interpolator {
         Interpolator.remove(this);
     }
 }
+
+scopeStatics(Interpolator, {
+    interpolators: () => []
+});

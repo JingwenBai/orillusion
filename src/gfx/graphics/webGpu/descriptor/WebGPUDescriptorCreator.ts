@@ -5,6 +5,7 @@ import { webGPUContext } from '../Context3D';
 import { RendererPassState } from '../../../renderJob/passRenderer/state/RendererPassState';
 import { CResizeEvent } from '../../../../event/CResizeEvent';
 import { GBufferFrame } from '../../../renderJob/frame/GBufferFrame';
+import { scopeStatics } from "../../../../core/EngineContext";
 /**
  * @internal
  * @author sirxu
@@ -181,3 +182,7 @@ export class WebGPUDescriptorCreator {
         return renderPassState.renderBundleEncoderDescriptor;
     }
 }
+
+scopeStatics(WebGPUDescriptorCreator, {
+    rendererPassState: () => new Map()
+});

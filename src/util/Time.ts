@@ -1,3 +1,4 @@
+import { scopeStatics } from "../core/EngineContext";
 /**
  * Tool of time
  * @group Util
@@ -34,3 +35,9 @@ export class Time {
         console.log(this._timeLabel, performance.now() - this._startTime);
     }
 }
+
+scopeStatics(Time, {
+    time: () => 0,
+    frame: () => 0,
+    delta: () => 0
+});

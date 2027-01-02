@@ -1,5 +1,6 @@
 import { View3D } from "../core/View3D"
 import { PassType } from "../gfx/renderJob/passRenderer/state/PassType"
+import { scopeStatics } from "../core/EngineContext";
 
 export type ProfilerLabel2 = {
     lable: string,
@@ -185,3 +186,8 @@ export class ProfilerUtil {
         }
     }
 }
+
+scopeStatics(ProfilerUtil, {
+    profilerLabelMap: () => new Map(),
+    viewMap: () => new Map()
+});

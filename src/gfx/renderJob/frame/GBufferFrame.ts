@@ -6,6 +6,7 @@ import { RTDescriptor } from "../../graphics/webGpu/descriptor/RTDescriptor";
 import { RTResourceConfig } from "../config/RTResourceConfig";
 import { RTFrame } from "./RTFrame";
 import { RTResourceMap } from "./RTResourceMap";
+import { scopeStatics } from "../../../core/EngineContext";
 
 export class GBufferFrame extends RTFrame {
     public static colorPass_GBuffer: string = "ColorPassGBuffer";
@@ -101,3 +102,7 @@ export class GBufferFrame extends RTFrame {
         return gBufferFrame;
     }
 }
+
+scopeStatics(GBufferFrame, {
+    gBufferMap: () => new Map()
+});

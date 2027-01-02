@@ -2,6 +2,7 @@ import { GPUAddressMode, GPUFilterMode } from '../../WebGPUConst';
 import { TextureMipmapGenerator } from './TextureMipmapGenerator';
 import { webGPUContext } from '../../Context3D';
 import { TextureMipmapCompute } from './TextureMipmapCompute';
+import { EngineContext, scopeStatics } from "../../../../../core/EngineContext";
 
 /**
  * Texture
@@ -200,6 +201,7 @@ export class Texture implements GPUSamplerDescriptor {
      * @returns
      */
     constructor(width: number = 32, height: number = 32, numberLayer: number = 1) {
+        this._ctx = EngineContext.current;
         this.width = width;
         this.height = height;
         this.numberLayer = numberLayer;
@@ -210,6 +212,21 @@ export class Texture implements GPUSamplerDescriptor {
         this.addressModeU = GPUAddressMode.repeat;
         this.addressModeV = GPUAddressMode.repeat;
         // this.visibility = GPUShaderStage.FRAGMENT;
+    }
+
+    /**
+     * engine that owns this texture (GPU resources can only be used with the device of the same engine)
+     * @internal
+     */
+    protected _ctx: EngineContext;
+
+    /**
+     * make the owner engine current, texture work can continue after an `await` while another engine was active
+     * @internal
+     */
+    protected enterContext() {
+        const ctx = this._ctx;
+        if (ctx && !ctx.destroyed) ctx.activate();
     }
 
     public init(): this {
@@ -273,6 +290,7 @@ export class Texture implements GPUSamplerDescriptor {
     }
 
     protected generate(imageBitmap: HTMLCanvasElement | ImageBitmap | OffscreenCanvas) {
+        this.enterContext();
         let width = 32;
         let height = 32;
 
@@ -368,6 +386,7 @@ export class Texture implements GPUSamplerDescriptor {
     }
 
     protected updateGPUTexture() {
+        this.enterContext();
         if (this.gpuTexture) {
             if (this.gpuTexture instanceof GPUTexture)
                 this.gpuTexture.destroy();
@@ -383,6 +402,7 @@ export class Texture implements GPUSamplerDescriptor {
      */
     public getGPUTexture() {
         if (!this.gpuTexture) {
+            this.enterContext();
             this.gpuTexture = webGPUContext.device.createTexture(this.textureDescriptor);
         }
         return this.gpuTexture;
@@ -414,6 +434,7 @@ export class Texture implements GPUSamplerDescriptor {
     }
 
     protected noticeChange() {
+        this.enterContext();
         this.gpuSampler = webGPUContext.device.createSampler(this);
         this._stateChangeRef.forEach((v, k) => {
             v();
@@ -560,3 +581,7 @@ export class Texture implements GPUSamplerDescriptor {
         }
     }
 }
+
+scopeStatics(Texture, {
+    _texs: () => []
+});

@@ -5,6 +5,7 @@ import { View3D } from '../../../core/View3D';
 import { CameraUtil } from '../../../util/CameraUtil';
 import { GlobalBindGroup } from '../../graphics/webGpu/core/bindGroups/GlobalBindGroup';
 import { GlobalUniformGroup } from '../../graphics/webGpu/core/bindGroups/GlobalUniformGroup';
+import { scopeStatics } from "../../../core/EngineContext";
 /**
  * @internal
  * @group Lights
@@ -200,3 +201,9 @@ export class ShadowLightsCollect {
         });
     }
 }
+
+scopeStatics(ShadowLightsCollect, {
+    directionLightList: () => new Map(),
+    pointLightList: () => new Map(),
+    shadowLights: () => new Map()
+});

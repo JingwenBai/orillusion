@@ -7,6 +7,7 @@ import { Matrix3 } from "../../../math/Matrix3";
 import { Color } from "../../../math/Color";
 import { PoolNode } from "../../../core/pool/ObjectPool";
 import { GUIQuadAttrEnum } from "./GUIDefine";
+import { scopeStatics } from "../../../core/EngineContext";
 
 let gui_help_mtx3: Matrix3;
 
@@ -181,3 +182,7 @@ export class GUIQuad {
         return this;
     }
 }
+
+scopeStatics(GUIQuad, {
+    textPool: () => undefined
+});

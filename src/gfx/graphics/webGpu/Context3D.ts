@@ -2,6 +2,7 @@ import { CEvent, Texture } from '../../..';
 import { CEventDispatcher } from '../../../event/CEventDispatcher';
 import { CResizeEvent } from '../../../event/CResizeEvent';
 import { CanvasConfig } from './CanvasConfig';
+import { EngineContext, scopeSingleton } from '../../../core/EngineContext';
 
 /**
  * @internal
@@ -20,6 +21,7 @@ export class Context3D extends CEventDispatcher {
     public canvasConfig: CanvasConfig;
     private _pixelRatio: number = 1.0;
     private _resizeEvent: CEvent;
+    private _resizeObserver: ResizeObserver;
 
     public get pixelRatio() {
         return this._pixelRatio;
@@ -120,10 +122,13 @@ export class Context3D extends CEventDispatcher {
         });
 
         this._resizeEvent = new CResizeEvent(CResizeEvent.RESIZE, { width: this.windowWidth, height: this.windowHeight })
-        const resizeObserver = new ResizeObserver(() => {
+        const ctx = EngineContext.current;
+        const resizeObserver = new ResizeObserver(ctx.bind(() => {
             this.updateSize()
             Texture.destroyTexture()
-        });
+        }));
+        this._resizeObserver = resizeObserver;
+        ctx.addDisposer(() => resizeObserver.disconnect());
 
         resizeObserver.observe(this.canvas);
         this.updateSize();
@@ -148,6 +153,9 @@ export class Context3D extends CEventDispatcher {
 }
 
 /**
+ * GPU context of the **current** engine instance.
+ * This is a live binding re-pointed whenever the active {@link EngineContext} changes.
  * @internal
  */
-export let webGPUContext = new Context3D();
+export let webGPUContext: Context3D;
+scopeSingleton(Context3D, () => new Context3D(), (i) => { webGPUContext = i; });

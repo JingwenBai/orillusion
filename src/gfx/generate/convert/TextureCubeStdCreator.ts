@@ -2,6 +2,7 @@ import { Texture } from '../../graphics/webGpu/core/texture/Texture';
 import { webGPUContext } from '../../graphics/webGpu/Context3D';
 import { GPUContext } from '../../renderJob/GPUContext';
 import { RenderTexture } from '../../../textures/RenderTexture';
+import { scopeStatics } from "../../../core/EngineContext";
 
 /**
  * @internal
@@ -137,3 +138,9 @@ fn samplePixel(face:i32, uv01:vec2<f32>) -> vec4<f32> {
         GPUContext.endCommandEncoder(commandEncoder);
     }
 }
+
+scopeStatics(TextureCubeStdCreator, {
+    configBuffer: () => null,
+    blurSettingBuffer: () => null,
+    pipeline: () => undefined
+});

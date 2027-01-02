@@ -4,6 +4,7 @@ import { GPUContext } from '../GPUContext';
 import { RTFrame } from './RTFrame';
 import { RTResourceConfig } from '../config/RTResourceConfig';
 import { RenderTexture } from '../../../textures/RenderTexture';
+import { scopeStatics } from "../../../core/EngineContext";
 /**
  * @internal
  * @group Post
@@ -91,3 +92,8 @@ export class RTResourceMap {
         GPUContext.endCommandEncoder(commandEncoder);
     }
 }
+
+scopeStatics(RTResourceMap, {
+    rtTextureMap: () => new Map(),
+    rtViewQuad: () => new Map()
+});

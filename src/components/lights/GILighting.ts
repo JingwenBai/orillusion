@@ -1,4 +1,5 @@
 import { ILight } from "./ILight";
+import { scopeStatics } from "../../core/EngineContext";
 
 /**
  * Collecting and storing light that affects GI
@@ -21,3 +22,7 @@ export class GILighting {
         }
     }
 }
+
+scopeStatics(GILighting, {
+    list: () => []
+});

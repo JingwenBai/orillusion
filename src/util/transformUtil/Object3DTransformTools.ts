@@ -10,6 +10,7 @@ import { KeyEvent } from "../../event/eventConst/KeyEvent";
 import { PointerEvent3D } from "../../event/eventConst/PointerEvent3D";
 import { Engine3D } from "../../Engine3D";
 import { KeyCode } from "../../event/KeyCode";
+import { scopeStatics } from "../../core/EngineContext";
 
 
 /**
@@ -166,8 +167,6 @@ export class Object3DTransformTools extends Object3D {
     }
 }
 
-
-
-
-
-
+scopeStatics(Object3DTransformTools, {
+    _instance: () => undefined
+});

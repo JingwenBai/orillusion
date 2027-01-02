@@ -18,6 +18,7 @@ import { RendererMask } from '../passRenderer/state/RendererMask';
 import { CollectInfo } from './CollectInfo';
 import { EntityBatchCollect } from './EntityBatchCollect';
 import { RenderShaderCollect } from './RenderShaderCollect';
+import { scopeStatics } from "../../../core/EngineContext";
 
 /**
  * @internal
@@ -324,3 +325,7 @@ export class EntityCollect {
         return viewList;
     }
 }
+
+scopeStatics(EntityCollect, {
+    _instance: () => undefined
+});

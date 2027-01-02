@@ -1,5 +1,6 @@
 import { Engine3D } from "../Engine3D";
 import { Color } from "../math/Color";
+import { scopeSingleton } from "../core/EngineContext";
 
 export class OutlinePostSlot {
     public indexList: Float32Array;
@@ -64,4 +65,5 @@ export class OutlinePostData {
     }
 }
 
-export let outlinePostData: OutlinePostData = new OutlinePostData();
+export let outlinePostData: OutlinePostData;
+scopeSingleton(OutlinePostData, () => new OutlinePostData(), (i) => { outlinePostData = i; });

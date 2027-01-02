@@ -1,3 +1,4 @@
+import { EngineContext } from '../core/EngineContext';
 
 import { Object3D } from '../core/entities/Object3D';
 import { Texture } from '../gfx/graphics/webGpu/core/texture/Texture';
@@ -48,6 +49,7 @@ export class Res {
      * @constructor
      */
     constructor() {
+        this.keepEngineContextInAsyncLoads();
         this._texturePool = new Map<string, Texture>();
         this._materialPool = new Map<string, Material>();
         this._prefabPool = new Map<string, Object3D>();
@@ -57,6 +59,28 @@ export class Res {
         this._atlasList = new Map<string, GUIAtlasTexture>();
         this._obj = new Map<string, any>();
         // this.initDefault();
+    }
+
+    /**
+     * Every `loadXXX` method is async. When several engines run in the same page another engine may be current
+     * by the time a load finishes, so re-enter the engine that owns this resource manager around each call
+     * and before the caller continues.
+     */
+    private keepEngineContextInAsyncLoads() {
+        const ctx = EngineContext.current;
+        for (const name of Object.getOwnPropertyNames(Res.prototype)) {
+            if (!name.startsWith('load')) continue;
+            const fn = (this as any)[name];
+            if (typeof fn !== 'function') continue;
+            (this as any)[name] = async (...args: any[]) => {
+                if (!ctx.destroyed) ctx.activate();
+                try {
+                    return await fn.apply(this, args);
+                } finally {
+                    if (!ctx.destroyed) ctx.activate();
+                }
+            };
+        }
     }
 
     public getGltf(url: string): GLTF_Info {

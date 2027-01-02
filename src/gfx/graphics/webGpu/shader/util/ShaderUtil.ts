@@ -1,4 +1,5 @@
 import { RenderShaderPass } from "../RenderShaderPass";
+import { scopeStatics } from "../../../../../core/EngineContext";
 
 export type VertexPart = {
     name: string;
@@ -28,3 +29,8 @@ export class ShaderUtil {
         this.renderShader = new Map<string, RenderShaderPass>();
     }
 }
+
+scopeStatics(ShaderUtil, {
+    renderShaderModulePool: () => new Map(),
+    renderShader: () => new Map()
+});

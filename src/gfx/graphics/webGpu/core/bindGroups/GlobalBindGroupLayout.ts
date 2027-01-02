@@ -1,4 +1,5 @@
 import { webGPUContext } from "../../Context3D";
+import { scopeStatics } from "../../../../../core/EngineContext";
 
 export class GlobalBindGroupLayout {
 
@@ -26,3 +27,7 @@ export class GlobalBindGroupLayout {
         return this._globalDataBindGroupLayout;
     }
 }
+
+scopeStatics(GlobalBindGroupLayout, {
+    _globalDataBindGroupLayout: () => undefined
+});

@@ -10,6 +10,7 @@ import { Texture } from '../gfx/graphics/webGpu/core/texture/Texture';
 import { Vector3 } from '../math/Vector3';
 import { BlendMode } from '../materials/BlendMode';
 import { Material } from '../materials/Material';
+import { scopeStatics } from "../core/EngineContext";
 
 export class Object3DUtil {
     private static boxGeo: BoxGeometry;
@@ -146,3 +147,11 @@ export class Object3DUtil {
         return light;
     }
 }
+
+scopeStatics(Object3DUtil, {
+    boxGeo: () => undefined,
+    planeGeo: () => undefined,
+    sphere: () => undefined,
+    material: () => undefined,
+    materialMap: () => undefined
+});

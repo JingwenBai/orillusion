@@ -5,6 +5,7 @@ import { RenderTexture } from "../../../../textures/RenderTexture";
 import { webGPUContext } from "../../../graphics/webGpu/Context3D";
 import { GPUContext } from "../../GPUContext";
 import { DDGIProbeRenderer, GIRenderCompleteEvent, GIRenderStartEvent } from "./DDGIProbeRenderer";
+import { scopeSingleton } from "../../../../core/EngineContext";
 
 export let IrradianceDataReaderCompleteEvent: CEvent = new CEvent('IrradianceDataReaderCompleteEvent');
 export class DDGIIrradianceGPUBufferReader extends CEventDispatcher {
@@ -88,4 +89,5 @@ export class DDGIIrradianceGPUBufferReader extends CEventDispatcher {
     }
 }
 
-export let irradianceDataReader: DDGIIrradianceGPUBufferReader = new DDGIIrradianceGPUBufferReader();
+export let irradianceDataReader: DDGIIrradianceGPUBufferReader;
+scopeSingleton(DDGIIrradianceGPUBufferReader, () => new DDGIIrradianceGPUBufferReader(), (i) => { irradianceDataReader = i; });

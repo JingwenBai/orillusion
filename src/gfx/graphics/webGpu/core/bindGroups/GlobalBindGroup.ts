@@ -4,6 +4,7 @@ import { GlobalUniformGroup } from "./GlobalUniformGroup";
 import { LightEntries } from "./groups/LightEntries";
 import { ReflectionEntries } from "./groups/ReflectionEntries";
 import { MatrixBindGroup } from "./MatrixBindGroup";
+import { scopeStatics } from "../../../../../core/EngineContext";
 
 /**
  * @internal
@@ -83,3 +84,10 @@ export class GlobalBindGroup {
 
 
 }
+
+scopeStatics(GlobalBindGroup, {
+    _cameraBindGroups: () => new Map(),
+    _lightEntriesMap: () => new Map(),
+    _reflectionEntriesMap: () => new Map(),
+    modelMatrixBindGroup: () => undefined
+});

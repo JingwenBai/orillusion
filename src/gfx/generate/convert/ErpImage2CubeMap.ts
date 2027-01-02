@@ -5,6 +5,7 @@ import { TextureCubeUtils } from './TextureCubeUtils';
 import { GPUContext } from '../../renderJob/GPUContext';
 import { ErpImage2CubeMapCreateCube_cs } from '../../../assets/shader/compute/ErpImage2CubeMapCreateCube_cs';
 import { ErpImage2CubeMapRgbe2rgba_cs } from '../../../assets/shader/compute/ErpImage2CubeMapRgbe2rgba_cs';
+import { scopeStatics } from "../../../core/EngineContext";
 /**
  * @internal
  * @group GFX
@@ -176,3 +177,9 @@ export class ErpImage2CubeMap {
         GPUContext.endCommandEncoder(commandEncoder);
     }
 }
+
+scopeStatics(ErpImage2CubeMap, {
+    makeFaceTexturePipeline: () => undefined,
+    configBuffer: () => undefined,
+    quaternionBuffer: () => undefined
+});

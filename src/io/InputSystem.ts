@@ -7,6 +7,7 @@ import { KeyCode } from '../event/KeyCode';
 import { MouseCode } from '../event/MouseCode';
 import { Vector3 } from '../math/Vector3';
 import { Time } from '../util/Time';
+import { EngineContext } from '../core/EngineContext';
 import { TouchData } from './TouchData';
 
 /**
@@ -93,9 +94,12 @@ export class InputSystem extends CEventDispatcher {
      */
     public initCanvas(canvas: HTMLCanvasElement) {
         this.canvas = canvas;
+        // every handler must run inside the engine that owns this input system
+        const ctx = EngineContext.current;
+        this._ctx = ctx;
         // temp vars to check click
         let _t = 0, _x = 0, _y = 0, _button = 0
-        canvas.onpointerdown = (ev: PointerEvent) => {
+        canvas.onpointerdown = ctx.bind((ev: PointerEvent) => {
             _t = performance.now();
             _x = ev.clientX;
             _y = ev.clientY;
@@ -110,8 +114,8 @@ export class InputSystem extends CEventDispatcher {
                 this.mouseStart(ev);
             }
             canvas.setPointerCapture(ev.pointerId)
-        }
-        canvas.onpointerup = (ev: PointerEvent) => {
+        })
+        canvas.onpointerup = ctx.bind((ev: PointerEvent) => {
             if (ev.button == 0) {
                 this.mouseEnd(ev);
             } else if (ev.button == 1) {
@@ -124,20 +128,20 @@ export class InputSystem extends CEventDispatcher {
                 ev.button === 0 ? this.mouseClick(ev) : this.rightClick(ev);
             }
             canvas.releasePointerCapture(ev.pointerId)
-        }
-        canvas.onpointerenter = (ev: PointerEvent) => {
+        })
+        canvas.onpointerenter = ctx.bind((ev: PointerEvent) => {
             this.mouseOver(ev);
-        }
-        canvas.onpointermove = (ev: PointerEvent) => {
+        })
+        canvas.onpointermove = ctx.bind((ev: PointerEvent) => {
             this.mouseMove(ev);
-        }
-        canvas.onpointercancel = (ev: PointerEvent) => {
+        })
+        canvas.onpointercancel = ctx.bind((ev: PointerEvent) => {
             canvas.releasePointerCapture(ev.pointerId)
             if (ev.button == 1) 
                 this.middleUp(ev);
             else 
                 this.mouseEnd(ev);
-        }
+        })
         // canvas.onpointerleave = (ev: PointerEvent) => {
         //     this.mouseEnd(ev);
         // }
@@ -154,11 +158,14 @@ export class InputSystem extends CEventDispatcher {
         // input.focus();
         // document.body.append(input);
 
-        canvas.addEventListener(`wheel`, (e: WheelEvent) => this.mouseWheel(e), { passive: false });
+        this._onWheel = ctx.bind((e: WheelEvent) => this.mouseWheel(e));
+        this._onKeyDown = ctx.bind((e: KeyboardEvent) => this.keyDown(e));
+        this._onKeyUp = ctx.bind((e: KeyboardEvent) => this.keyUp(e));
+        canvas.addEventListener(`wheel`, this._onWheel, { passive: false });
 
-        window.addEventListener('keydown', (e: KeyboardEvent) => this.keyDown(e), true);
+        window.addEventListener('keydown', this._onKeyDown, true);
 
-        window.addEventListener('keyup', (e: KeyboardEvent) => this.keyUp(e), true);
+        window.addEventListener('keyup', this._onKeyUp, true);
 
         canvas.oncontextmenu = function () {
             return false;
@@ -178,17 +185,37 @@ export class InputSystem extends CEventDispatcher {
         this._windowsEvent3d = new CEvent();
     }
 
+    private _ctx: EngineContext;
+    private _onWheel: (e: WheelEvent) => void;
+    private _onKeyDown: (e: KeyboardEvent) => void;
+    private _onKeyUp: (e: KeyboardEvent) => void;
+    private _onLockMove: (e: MouseEvent) => void;
+
+    /**
+     * remove every DOM listener registered by this input system
+     */
+    public destroy() {
+        const canvas = this.canvas;
+        if (canvas) {
+            canvas.onpointerdown = canvas.onpointerup = canvas.onpointerenter = canvas.onpointermove = canvas.onpointercancel = null;
+            if (this._onWheel) canvas.removeEventListener(`wheel`, this._onWheel);
+        }
+        if (this._onKeyDown) window.removeEventListener('keydown', this._onKeyDown, true);
+        if (this._onKeyUp) window.removeEventListener('keyup', this._onKeyUp, true);
+    }
+
     public useMouseLock() {
         if (this.mouseLock) return;
         this.canvas.requestPointerLock();
         this.mouseLock = true;
-        document.addEventListener("mousemove", (e) => this.onMouseLockMove(e), false);
+        this._onLockMove = this._ctx.bind((e: MouseEvent) => this.onMouseLockMove(e));
+        document.addEventListener("mousemove", this._onLockMove, false);
     }
 
     public releaseMouseLock() {
         this.mouseLock = false;
         document.exitPointerLock();
-        document.removeEventListener("mousemove", (e) => this.onMouseLockMove(e), false);
+        if (this._onLockMove) document.removeEventListener("mousemove", this._onLockMove, false);
     }
 
     public onMouseLockMove(e: MouseEvent) {

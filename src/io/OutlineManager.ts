@@ -2,6 +2,7 @@ import { MeshRenderer } from "../components/renderer/MeshRenderer";
 import { Object3D } from "../core/entities/Object3D";
 import { Color } from "../math/Color";
 import { outlinePostData } from "./OutlinePostData";
+import { scopeSingleton } from "../core/EngineContext";
 
 /**
  * manager of outline effect
@@ -68,4 +69,5 @@ export class OutlinePostManager {
 /**
  * @internal
  */
-export let outlinePostManager: OutlinePostManager = new OutlinePostManager();
+export let outlinePostManager: OutlinePostManager;
+scopeSingleton(OutlinePostManager, () => new OutlinePostManager(), (i) => { outlinePostManager = i; });

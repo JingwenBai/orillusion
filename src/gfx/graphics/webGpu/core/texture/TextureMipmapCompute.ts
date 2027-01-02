@@ -1,6 +1,7 @@
 import { GPUContext } from '../../../../renderJob/GPUContext';
 import { webGPUContext } from '../../Context3D';
 import { Texture } from './Texture';
+import { scopeStatics } from "../../../../../core/EngineContext";
 
 class MipMapData {
     public mipLevel: number;
@@ -161,3 +162,8 @@ export class TextureMipmapCompute {
         }
     }
 }
+
+scopeStatics(TextureMipmapCompute, {
+    _pipelineMax: () => undefined,
+    _pipelineMin: () => undefined
+});

@@ -1,3 +1,4 @@
+import { scopeStatics } from "../core/EngineContext";
 /**
  * instance reference statistics module
  * apply any instance , used full destroy
@@ -77,3 +78,7 @@ export class Reference {
     }
 
 }
+
+scopeStatics(Reference, {
+    _ins: () => undefined
+});

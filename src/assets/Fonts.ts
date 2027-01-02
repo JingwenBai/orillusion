@@ -1,5 +1,6 @@
 ﻿import { GUISprite } from "../components/gui/core/GUISprite";
 import { FontInfo } from "../loader/parser/FontParser";
+import { scopeSingleton } from "../core/EngineContext";
 
 class Fonts {
     protected fntCache: { [key: number]: { [key: string]: GUISprite } } = {};
@@ -26,4 +27,5 @@ class Fonts {
     }
 }
 
-export let fonts: Fonts = new Fonts();
+export let fonts: Fonts;
+scopeSingleton(Fonts, () => new Fonts(), (i) => { fonts = i; });
