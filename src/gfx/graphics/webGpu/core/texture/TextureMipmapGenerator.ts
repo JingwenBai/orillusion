@@ -2,6 +2,7 @@ import { GPUContext } from '../../../../renderJob/GPUContext';
 import { webGPUContext } from '../../Context3D';
 import { GPUFilterMode } from '../../WebGPUConst';
 import { Texture } from './Texture';
+import { scopeStaticsByDevice } from "../../../../../util/DeviceScope";
 /**
  * @internal
  * @group GFX
@@ -310,3 +311,8 @@ export class TextureMipmapGenerator {
     //     GPUContext.endCommandEncoder(commandEncoder);
     // }
 }
+
+scopeStaticsByDevice(TextureMipmapGenerator, {
+    pipelineCache: () => ({}),
+    pipeline: () => undefined
+});

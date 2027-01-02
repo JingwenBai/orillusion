@@ -4,6 +4,7 @@ import { webGPUContext } from '../../graphics/webGpu/Context3D';
 import { TextureCubeUtils } from './TextureCubeUtils';
 import { GPUContext } from '../../renderJob/GPUContext';
 import { IBLEnvMapCreator_cs } from '../../../assets/shader/compute/IBLEnvMapCreator_cs';
+import { scopeStaticsByDevice } from "../../../util/DeviceScope";
 
 /**
  * @internal
@@ -127,3 +128,10 @@ export class IBLEnvMapCreator {
         GPUContext.endCommandEncoder(commandEncoder);
     }
 }
+
+scopeStaticsByDevice(IBLEnvMapCreator, {
+    configBuffer: () => null,
+    quaternionBuffer: () => null,
+    blurSettingBuffer: () => null,
+    pipeline: () => undefined
+});

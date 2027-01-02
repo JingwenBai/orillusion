@@ -1,4 +1,5 @@
 import { PoolNode, RenderShaderPass } from "../../..";
+import { scopeStaticsByDevice } from "../../../util/DeviceScope";
 
 export class PipelinePool {
     private static pipelineMap: Map<string, GPURenderPipeline> = new Map<string, GPURenderPipeline>();
@@ -16,3 +17,7 @@ export class PipelinePool {
         this.pipelineMap.set(shaderVariant, pipeline);
     }
 }
+
+scopeStaticsByDevice(PipelinePool, {
+    pipelineMap: () => new Map()
+});
